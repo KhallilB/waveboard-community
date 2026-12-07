@@ -111,6 +111,15 @@ test('fetchGitRef syncs remote ref without interactive prompts', async (t) => {
   assert.equal(res.ok, true);
   const missing = await fetchGitRef(path.join(parent, 'nope'), 'origin', 'main');
   assert.equal(missing.ok, false);
+
+  // Leading-dash remotes and branches must be refused before invoking git.
+  const marker = path.join(parent, 'upload-pack-marker');
+  const injectedRemote = await fetchGitRef(local, `--upload-pack=touch ${marker}`, 'main');
+  assert.equal(injectedRemote.ok, false);
+  assert.equal(fs.existsSync(marker), false);
+  const injectedBranch = await fetchGitRef(local, 'origin', '--all');
+  assert.equal(injectedBranch.ok, false);
+  assert.equal(await resolveGitCommit(local, '--all'), null);
 });
 
 test('observeOpenPrs and observeMergedPrs link PRs via injected reader and degrade when unavailable', async (t) => {

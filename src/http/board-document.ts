@@ -30,6 +30,7 @@ export function sendLiveBoardDocument(res: ServerResponse, template: string, scr
     'Content-Type': 'text/html; charset=utf-8',
     'Cache-Control': 'no-store',
     'Content-Security-Policy': policy,
+    'X-Content-Type-Options': 'nosniff',
   });
   res.end(scripts ? embedBoardData(html, scripts, nonce) : html);
 }

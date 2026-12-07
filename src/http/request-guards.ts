@@ -12,5 +12,9 @@ export function allowsMutationOrigin(headers: IncomingHttpHeaders, origin: strin
 export function allowsScopedOrigin(req: Pick<IncomingMessage, 'method' | 'headers'>, origin: string | null) {
   if (!isReadMethod(req.method)) return allowsMutationOrigin(req.headers, origin);
   const { origin: requestOrigin, 'sec-fetch-site': site } = req.headers;
-  return origin !== null && (requestOrigin === undefined || requestOrigin === origin) && site !== 'cross-site';
+  return (
+    origin !== null &&
+    (requestOrigin === undefined || requestOrigin === origin) &&
+    (site === undefined || site === 'same-origin')
+  );
 }

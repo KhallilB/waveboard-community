@@ -3,6 +3,7 @@ import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
+import { isSafeGitBranch, isSafeGitRef, isSafeGitRemote } from '../domain/git-args.js';
 import { matchPrTicketLinks, matchTicketIdsInText, matchWorktreeToTasks } from '../tasks/graph.js';
 
 type WorktreeEntry = { path: string; branch?: string; head?: string };
@@ -166,9 +167,14 @@ export async function runGit(cwd: string, args: readonly string[], opts: GitRunO
 /** Fetches remote/branch with an explicit refspec so tracking refs update regardless of fetch config. */
 export async function fetchGitRef(repoDir: string | undefined, remote = 'origin', branch = 'main') {
   if (!repoDir || !fs.existsSync(repoDir)) return { ok: false as const, error: 'Repository path missing' };
-  const refspec = `+refs/heads/${branch}:refs/remotes/${remote}/${branch}`;
+  if (!isSafeGitRemote(remote) || !isSafeGitBranch(branch)) {
+    return { ok: false as const, error: 'Invalid git remote or branch' };
+  }
+  const safeRemote = remote.trim();
+  const safeBranch = branch.trim();
+  const refspec = `+refs/heads/${safeBranch}:refs/remotes/${safeRemote}/${safeBranch}`;
   try {
-    await execFileAsync('git', ['-C', repoDir, 'fetch', '--quiet', '--no-tags', remote, refspec], {
+    await execFileAsync('git', ['-C', repoDir, 'fetch', '--quiet', '--no-tags', '--', safeRemote, refspec], {
       cwd: repoDir,
       timeout: 15000,
       env: EXEC_ENV,
@@ -208,9 +214,10 @@ async function inspectWorktreeState(wtPath: string, baseRef = 'origin/main') {
   if (!wtPath || !fs.existsSync(wtPath)) {
     return { dirtyCount: 0, touchedTaskPaths: [] as string[], aheadCount: 0, unmergedSubjects: [] as string[] };
   }
+  const safeBase = isSafeGitRef(baseRef) ? baseRef.trim() : null;
   const [statusOut, aheadOut] = await Promise.all([
     safeExec('git', ['-C', wtPath, 'status', '--porcelain'], wtPath, 4000),
-    safeExec('git', ['-C', wtPath, 'rev-list', '--count', `${baseRef}..HEAD`], wtPath, 4000),
+    safeBase ? safeExec('git', ['-C', wtPath, 'rev-list', '--count', `${safeBase}..HEAD`, '--'], wtPath, 4000) : Promise.resolve(null),
   ]);
   const statusLines = (statusOut || '').split(/\r?\n/).filter((l) => l.trim().length > 0);
   const touchedTaskPaths: string[] = [];
@@ -220,10 +227,10 @@ async function inspectWorktreeState(wtPath: string, baseRef = 'origin/main') {
   }
   const aheadCount = aheadOut !== null && /^\d+$/.test(aheadOut.trim()) ? Number(aheadOut.trim()) : 0;
   let unmergedSubjects: string[] = [];
-  if (aheadCount > 0) {
+  if (aheadCount > 0 && safeBase) {
     const [logOut, committedTasksOut] = await Promise.all([
-      safeExec('git', ['-C', wtPath, 'log', '-n', '10', '--format=%s', `${baseRef}..HEAD`], wtPath, 4000),
-      safeExec('git', ['-C', wtPath, 'diff', '--name-only', `${baseRef}..HEAD`, '--', '.waveboard/tasks', 'backlog/tasks'], wtPath, 4000),
+      safeExec('git', ['-C', wtPath, 'log', '-n', '10', '--format=%s', `${safeBase}..HEAD`, '--'], wtPath, 4000),
+      safeExec('git', ['-C', wtPath, 'diff', '--name-only', `${safeBase}..HEAD`, '--', '.waveboard/tasks', 'backlog/tasks'], wtPath, 4000),
     ]);
     unmergedSubjects = (logOut || '').split(/\r?\n/).filter(Boolean);
     for (const p of (committedTasksOut || '').split(/\r?\n/).filter(Boolean)) {
@@ -398,7 +405,8 @@ export async function observeMergedPrs(repoDir: string | undefined, knownIds: Ti
 }
 
 export async function resolveGitCommit(repo: string, ref: string): Promise<string | null> {
-  const sha = (await safeExec('git', ['--no-replace-objects', 'rev-parse', '--verify', '--end-of-options', `${ref}^{commit}`], repo))?.trim();
+  if (!isSafeGitRef(ref)) return null;
+  const sha = (await safeExec('git', ['--no-replace-objects', 'rev-parse', '--verify', '--end-of-options', `${ref.trim()}^{commit}`], repo))?.trim();
   return sha && GIT_OBJECT_ID.test(sha) ? sha : null;
 }
 
@@ -415,7 +423,7 @@ export async function observeLandedCommits(
   }
 
   const trimmedRef = typeof ref === 'string' ? ref.trim() : '';
-  if (trimmedRef.startsWith('-')) return { byId, raw, resolvedRef: '' };
+  if (trimmedRef && !isSafeGitRef(trimmedRef)) return { byId, raw, resolvedRef: '' };
   const candidate = trimmedRef || 'origin/main';
   let resolvedRef = '';
   if ((await safeExec('git', ['-C', repoDir, 'rev-parse', '--verify', '--quiet', `${candidate}^{commit}`], repoDir, 4000)) !== null) {

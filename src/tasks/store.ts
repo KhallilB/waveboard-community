@@ -9,6 +9,7 @@ import {
 } from '../app/task-source.mjs';
 import { createDocsService, summarizeDocsAudit } from '../docs/service.js';
 import { isRepoDone } from '../domain/dependency-trace.mjs';
+import { isSafeGitBranch, isSafeGitRemote } from '../domain/git-args.js';
 import { DEFAULT_MANIFEST, MANIFEST_FILENAME, loadProjectManifest, loadProjectManifestAtRef, type validateProjectManifest } from './manifest.js';
 import { fetchGitRef as defaultFetchGitRef } from '../infra/git-observer.mjs';
 import { readGitRefMarkdownFiles } from '../infra/readers.mjs';
@@ -443,6 +444,38 @@ function readGitRefTasks(repoRoot: string, ref: string, subdir: string, parseOpt
   return sortById(tasks);
 }
 
+export function assertRepoWorktreePath(worktreePath: unknown, repoRoot: string | undefined): string {
+  if (typeof worktreePath !== 'string' || !worktreePath.trim() || worktreePath.includes('\0')) {
+    throw fail(400, 'INVALID_WORKTREE_PATH', 'worktreePath must be a non-empty directory path');
+  }
+  let wtReal: string;
+  try {
+    wtReal = fs.realpathSync(worktreePath);
+    if (!fs.statSync(wtReal).isDirectory()) throw new Error('not a directory');
+  } catch {
+    throw fail(400, 'INVALID_WORKTREE_PATH', `worktreePath does not exist or is not a directory: "${worktreePath}"`);
+  }
+  if (!repoRoot || !fs.existsSync(repoRoot)) {
+    throw fail(403, 'INVALID_WORKTREE_PATH', 'worktreePath is outside the configured repository.');
+  }
+  let repoReal: string;
+  try {
+    repoReal = fs.realpathSync(repoRoot);
+  } catch {
+    throw fail(403, 'INVALID_WORKTREE_PATH', 'worktreePath is outside the configured repository.');
+  }
+  if (wtReal === repoReal) return wtReal;
+  // Query linked worktrees only from the trusted repo so untrusted paths are never read.
+  const wtOut = runGitSync(repoReal, ['worktree', 'list', '--porcelain']);
+  if (wtOut) {
+    for (const entry of parsePorcelainWorktrees(wtOut)) {
+      if (entry.bare || !entry.path) continue;
+      if (safeRealpath(entry.path) === wtReal) return wtReal;
+    }
+  }
+  throw fail(403, 'INVALID_WORKTREE_PATH', `worktreePath is outside the configured repository: "${worktreePath}"`);
+}
+
 export function createWaveboardSource(preset: TaskSourcePreset = {}, config: TaskSourceConfig = {}, deps: TaskSourceDependencies = {}) {
   const src = preset.source || {};
   const repoRoot = src.repo || src.root || config.repo || '';
@@ -463,7 +496,7 @@ export function createWaveboardSource(preset: TaskSourcePreset = {}, config: Tas
 
   function resolveWritableRoot(opts: StoreOptions = {}) {
     if (ref && !opts?.worktreePath) throw fail(409, 'READ_ONLY_REF', 'Preset is pinned to a read-only git ref; pass worktreePath to mutate tasks.');
-    return opts?.worktreePath ? resolveRealDir(opts.worktreePath, 'INVALID_WORKTREE_PATH', 'worktreePath') : resolveRealDir(repoRoot, 'INVALID_REPO_PATH', 'repo');
+    return opts?.worktreePath ? assertRepoWorktreePath(opts.worktreePath, repoRoot) : resolveRealDir(repoRoot, 'INVALID_REPO_PATH', 'repo');
   }
 
   function readWorkingTreeTasks(rootDir: string, opts: StoreOptions = {}) {
@@ -594,6 +627,7 @@ export function createWaveboardSource(preset: TaskSourcePreset = {}, config: Tas
     const abort = (entry: StoreStep | null, status: number, error: string) => { if (entry) tracker.finish(entry, 'error', error); return { ok: false as const, status, error, steps: tracker.steps }; };
 
     if (!gitRepo || !fs.existsSync(gitRepo)) return abort(null, 400, 'Repository path not found');
+    if (!isSafeGitRemote(remote) || !isSafeGitBranch(branch)) return abort(null, 400, 'Invalid git remote or branch');
     if (!Array.isArray(targets) || !targets.length) return abort(null, 400, 'At least one task target is required');
     if (opts.fetch !== false) {
       const sFetch = tracker.start('fetch', `Fetch ${remote}/${branch}`);

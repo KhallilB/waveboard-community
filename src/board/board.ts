@@ -12,6 +12,7 @@ import { computeAutoWaves, isOpenTaskStatus, type AutoWave, type AutoWavePlan } 
 import { computeCheckpointProgress, computeWavePlan, selectMilestoneScope, type Checkpoint, type WavePlan } from '../tasks/graph.js';
 import { DEFAULT_MANIFEST, loadProjectManifest } from '../tasks/manifest.js';
 import { createTaskService, type TaskServiceConfig, type TaskServiceManifest, type TaskServicePreset } from '../tasks/service.js';
+import { assertRepoWorktreePath } from '../tasks/store.js';
 import type { AcceptanceCriterion, TaskEvidence, TaskSections, TypedDependency } from '../tasks/task.js';
 import { createBoardGit, type BoardGitObservers, type LandedCommitObservation, type LinkedWorktree, type TaskPullRequest } from './git.js';
 import { createNotesStore } from './notes.js';
@@ -256,8 +257,9 @@ export function createBoardService(config: BoardConfig = {}, observers: BoardObs
   function getDocsService(presetId?: unknown, opts?: { worktreePath?: unknown }) {
     const preset = resolvePreset(typeof presetId === 'string' && presetId ? presetId : undefined);
     const { boardRoot } = resolveProjectRoots(preset, config);
-    const worktreePath = typeof opts?.worktreePath === 'string' && opts.worktreePath.trim() ? path.resolve(opts.worktreePath) : undefined;
-    const repoDir = worktreePath || boardRoot || config.repo || process.cwd();
+    const baseRepo = boardRoot || config.repo || '';
+    const worktreePath = opts?.worktreePath !== undefined ? assertRepoWorktreePath(opts.worktreePath, baseRepo) : undefined;
+    const repoDir = worktreePath || baseRepo || process.cwd();
     const source = resolveSource(preset);
     const loadTasks = () => {
       const tasks = source.listTasks(worktreePath ? { worktreePath } : {}) as TaskSourceTask[];
