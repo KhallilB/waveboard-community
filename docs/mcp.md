@@ -1,91 +1,86 @@
 # MCP Reference
 
-Waveboard includes a zero-dependency stdio JSON-RPC 2.0 MCP server (`./bin/waveboard-mcp` or `./bin/waveboard mcp`). Coding agents read and update the exact same task DAG and traceability docs shown in the browser board.
+Waveboard includes a zero-dependency stdio MCP server (`./bin/waveboard-mcp`) so coding agents read and update the same task board you see in your browser.
 
-If a project's local HTTP board is running on loopback, MCP talks to it so open browser tabs refresh immediately over SSE. If the board is offline, MCP reads and writes the repository files directly.
+When a project's local board is running, MCP routes calls through it so open browser tabs refresh over SSE. When it's offline, MCP reads and writes repo files directly.
 
-## Client Setup
+## Client setup
 
-Build the project first (`npm ci && npm run build`) and register a repository with `./bin/waveboard connect <repo>`. Then add `waveboard` to your MCP client config:
+Build the repo (`npm ci && npm run build`), register your project with `./bin/waveboard connect <repo>`, and add Waveboard to your MCP client config:
 
 ```json
 {
   "mcpServers": {
     "waveboard": {
       "command": "/path/to/waveboard-community/bin/waveboard-mcp",
-      "args": [],
-      "env": {
-        "WAVEBOARD_CONFIGS_DIR": "/path/to/your/waveboard-configs"
-      }
+      "args": []
     }
   }
 }
 ```
 
-Omit `WAVEBOARD_CONFIGS_DIR` to use the default registry at `~/.local/share/waveboard/configs`. You can also set `WAVEBOARD_URL` (default `http://127.0.0.1:4317`) as a fallback loopback URL for projects without an explicit `livePort`.
+By default, Waveboard reads project configs from `~/.local/share/waveboard/configs`. Set `WAVEBOARD_CONFIGS_DIR` to override that folder, or `WAVEBOARD_URL` (default `http://127.0.0.1:4317`) as a fallback loopback URL.
 
-To smoke-test MCP against the bundled fixture from the repo root:
+Smoke-test the server against the bundled fixture:
 
 ```bash
 printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"recommend_next","arguments":{"project":"lantern-catalog","preset":"demo","slots":3}}}' \
   | WAVEBOARD_CONFIGS_DIR="$PWD/test/fixtures/lantern-catalog/configs" ./bin/waveboard-mcp
 ```
 
-## Compact vs. JSON Output
+## Shared defaults
 
-Every tool accepts an optional `format` parameter handled by [`src/mcp/format.ts`](../src/mcp/format.ts):
+These options apply across most tools (omitted from the tables below to keep them scannable):
 
-| Mode | Behavior | When to use |
+- **`format`:** `"compact"` by default (short plain text to save model tokens) or `"json"` (minified structured JSON).
+- **`project` / `preset`:** Target a registered project slug or preset. Optional when you only have one project.
+- **Dry-run by default:** Structural writes (`relink_deps`, `split_task`, `scaffold_docs`, `sync_docs`) preview changes first—pass `apply: true` to write.
+- **Optimistic locking:** Pass `expectedRevision` on task edits so stale writes fail cleanly instead of overwriting newer changes.
+
+## Core MCP tools (18)
+
+### Board and waves (8)
+
+| Tool | What it does | Notable inputs |
 | --- | --- | --- |
-| `"compact"` (default) | Token-efficient, scannable plain text with IDs, waves, critical-path markers, and key counts. | Day-to-day agent loops where context budget matters. |
-| `"json"` | Minified structured JSON containing the complete payload. | Scripts, programmatic parsing, or exact field inspection. |
-
-Structural mutation tools (`relink_deps`, `split_task`, `scaffold_docs`, `sync_docs`) default to dry-run (`apply: false`) so an agent can inspect the planned diff before writing to disk. Task updates support optimistic locking via `expectedRevision`.
-
-## Core MCP Tools (18)
-
-### Board & Discovery (8)
-
-| Tool | Purpose | Key Parameters |
-| --- | --- | --- |
-| `list_projects` | List registered project slugs, presets, and live loopback board status. | `format` |
-| `get_board_summary` | Return milestone counts, critical path, wave breakdown, and lane progress. | `project`, `preset`, `view` (`minimal` \| `standard`), `sinceRevision`, `format` |
-| `list_tasks` | Filter tasks by wave, status, readiness, area, vertical, slice, lane, seam, horizon, kind, critical path, or search text. | `project`, `preset`, `wave`, `status` (`open` \| `done` \| `all`), `ready_only`, `critical_path_only`, `area`, `vertical`, `slice`, `lane`, `seam`, `horizon`, `kind`, `readiness`, `search`, `limit`, `view`, `sinceRevision`, `format` |
-| `trace_dependencies` | Inspect open blockers, direct dependents, and the pickup path for a task, plus which downstream tasks unlock when it finishes. | `taskId` (required), `selectedTaskId`, `project`, `preset`, `format` |
-| `recommend_next` | Pick up to `slots` Wave 1 (`Ready now`) tasks ordered by critical path and unlock count, with at most one task per shared seam. | `project`, `preset`, `slots` (`1`–`12`, default `3`), `stage`, `release`, `horizon`, `exclude_seams`, `format` |
-| `audit_graph` | Audit DAG health for cycles, missing dependencies, and backwards stage edges. | `project`, `preset`, `format` |
-| `refresh_board` | Refresh the configured Git ref, recompute the DAG and wave plan, and broadcast updates to live browser tabs over SSE. | `project`, `preset`, `format` |
-| `export_board_markdown` | Render the open execution plan as clean Markdown grouped by dynamic wave or stage. | `project`, `preset`, `group_by` (`wave` \| `stage`), `format` |
+| `list_projects` | List registered projects, presets, and live board status. | — |
+| `get_board_summary` | Return counts, critical path, wave breakdown, and lane progress. | `view` (`minimal` \| `standard`), `sinceRevision` |
+| `list_tasks` | Filter tasks by wave, status, readiness, area, vertical, seam, or search text. | `wave`, `status`, `ready_only`, `critical_path_only`, `area`, `seam`, `search`, `limit` |
+| `trace_dependencies` | Show a task's blockers, pickup path, and which tasks unlock when it closes. | `taskId` (required), `selectedTaskId` |
+| `recommend_next` | Pick ready Wave 1 tasks by critical path and unlock count, at most one per seam. | `slots` (default `3`), `stage`, `release`, `horizon`, `exclude_seams` |
+| `audit_graph` | Check for cycles, missing dependency IDs, and backwards stage edges. | — |
+| `refresh_board` | Reload the configured Git ref, recompute waves, and broadcast over SSE. | — |
+| `export_board_markdown` | Render open work as Markdown grouped by wave or stage. | `group_by` (`wave` \| `stage`) |
 
 ### Tasks (6)
 
-| Tool | Purpose | Key Parameters |
+| Tool | What it does | Notable inputs |
 | --- | --- | --- |
-| `create_task` | Create `.waveboard/tasks/<ID>.md` with DAG validation. Set `apply: false` to preview ID allocation and wave placement. | `title` (required), `id`, `parent`, `status`, `kind`, `area`, `vertical`, `slice`, `release`, `horizon`, `priority`, `lane`, `seam`, `deps`, `docs`, `evidence`, `ac`, `sections`, `labels`, `aliases`, `apply` (default `true`), `project`, `preset`, `format` |
-| `update_task` | Patch an existing task's metadata, dependencies, docs, acceptance criteria, or sections with optional `expectedRevision` locking. | `taskId` (required), `expectedRevision`, `allowScopeChange`, scalar fields, `deps`/`addDeps`/`removeDeps`, `docs`/`addDocs`/`removeDocs`, `ac`/`addAc`/`removeAc`, `evidence`/`addEvidence`/`removeEvidence`, `sections`, `apply` (default `true`), `project`, `preset`, `format` |
-| `relink_deps` | Batch-add, remove, or retype (`requires`, `contract`, `verifies`, `soft`) dependency edges with cycle guards. | `changes` (required array of `{ taskId, expectedRevision?, add?, remove?, set? }`), `apply` (default `false`), `project`, `preset`, `format` |
-| `split_task` | Split one task into a foundational slice plus sibling tasks, with optional intra-split chaining and downstream rewiring. | `taskId` (required), `slices` (required array, min 2), `chain` (default `true`), `rewireDependents`, `expectedRevision`, `apply` (default `false`), `project`, `preset`, `format` |
-| `toggle_check` | Mark one or more `AC-###` acceptance criteria done or undone, with optional typed evidence pointers (`{ class, target }`). | `taskId` (required), `acId` + `done` + `proof` (single) or `checks` (batch), `expectedRevision`, `project`, `preset`, `format` |
-| `set_task_note` | Save or append a short progress note displayed on the task card. Pass an empty `note` to clear it. | `taskId` (required), `note` (required), `append` (default `false`), `project`, `format` |
+| `create_task` | Create `.waveboard/tasks/<ID>.md` with DAG validation (`apply: false` previews). | `title` (required), `deps`, `ac`, `area`, `vertical`, `slice`, `seam`, `apply` |
+| `update_task` | Patch metadata, deps, docs, ACs, or sections on a task. | `taskId` (required), `expectedRevision`, `allowScopeChange`, `addDeps`/`removeDeps`, `addAc` |
+| `relink_deps` | Batch-add, remove, or retype dependency edges (`requires`, `contract`, `verifies`, `soft`). | `changes` (required), `apply` (default `false`) |
+| `split_task` | Split one task into smaller slices with optional chaining and rewiring. | `taskId` (required), `slices` (required, min 2), `chain`, `rewireDependents`, `apply` |
+| `toggle_check` | Mark one or more `AC-###` criteria done/undone with optional proof pointers. | `taskId` (required), `acId` + `done` + `proof` or `checks`, `expectedRevision` |
+| `set_task_note` | Save, append, or clear (empty string) the short note on a task card. | `taskId` (required), `note` (required), `append` |
 
-### Docs & Traceability (4)
+### Docs and traceability (4)
 
-| Tool | Purpose | Key Parameters |
+| Tool | What it does | Notable inputs |
 | --- | --- | --- |
-| `scaffold_docs` | Preview or scaffold `waveboard.json`, area charters, verticals, glossary, and `docs/traceability.md`. Preserves edited charters, verticals, and glossary. | `areas` (required), `verticals` (required), `internal`, `force` (default `false`), `emitGraph` (default `false`), `apply` (default `false`), `project`, `preset`, `format` |
-| `create_doc` | Create a traceability doc (`charter`, `contract`, `spec`, `slice`, `journey`, `vertical`, `adr`, `guide`) with automatic parent back-linking. | `kind` (required), `id`, `title`, `area`, `vertical`, `journey`, `slice`, `source`, `apply` (default `true`), `project`, `preset`, `format` |
-| `check_docs` | Audit traceability rules, broken links, required headings, and derived `Vertical → Journey → Slice` status rules. | `project`, `preset`, `format` |
-| `sync_docs` | Regenerate `docs/traceability.md` and `.waveboard/graph.json` from the live doc and task corpus. | `apply` (default `false`), `emitGraph` (default `true`), `project`, `preset`, `format` |
+| `scaffold_docs` | Preview or create `waveboard.json`, charters, verticals, glossary, and traceability index. | `areas` (required), `verticals` (required), `force`, `emitGraph`, `apply` |
+| `create_doc` | Create a traceability doc (`charter`, `contract`, `spec`, `slice`, `journey`, `vertical`, `adr`, `guide`) with parent back-links. | `kind` (required), `id`, `title`, `area`, `vertical`, `journey`, `apply` |
+| `check_docs` | Audit frontmatter, required headings, cross-references, and status rules. | — |
+| `sync_docs` | Regenerate `docs/traceability.md` and `.waveboard/graph.json`. | `emitGraph`, `apply` (default `false`) |
 
-## Read-Only Resources
+## Read-only resources
 
-MCP clients that support `resources/list` and `resources/read` can inspect live state without invoking a tool:
+MCP clients that support `resources/list` and `resources/read` can inspect live state without calling a tool:
 
-| Resource URI | Contents |
+| Resource URI | What it returns |
 | --- | --- |
-| `waveboard://quickstart` | Concise getting-started guide for agents connecting to Waveboard. |
+| `waveboard://quickstart` | Short getting-started guide for agents. |
 | `waveboard://projects` | Registered project list and live status. |
 | `waveboard://project/<slug>/summary` | Compact board summary (counts, waves, critical path). |
 | `waveboard://project/<slug>/manifest` | Parsed `waveboard.json` manifest and vocabularies. |
-| `waveboard://project/<slug>/task/{id}` | Individual task details, dependencies, and acceptance criteria. |
-| `waveboard://project/<slug>/traceability` | Current `Vertical → Journey → Slice → Task` traceability index and status summary. |
+| `waveboard://project/<slug>/task/{id}` | Single task's metadata, dependencies, and acceptance criteria. |
+| `waveboard://project/<slug>/traceability` | Current `Vertical → Journey → Slice → Task` traceability index. |
