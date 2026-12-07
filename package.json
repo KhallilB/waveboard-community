@@ -1,0 +1,49 @@
+{
+  "name": "waveboard-community",
+  "version": "0.1.0",
+  "description": "Waveboard Community (Open Core) — local-first, Git-backed task DAG, auto-wave scheduler, and MCP server with zero runtime dependencies.",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "waveboard": "./bin/waveboard",
+    "waveboard-mcp": "./bin/waveboard-mcp"
+  },
+  "dependencies": {},
+  "scripts": {
+    "build": "npm run build:runtime",
+    "build:node": "node scripts/build-runtime.mts --node-only",
+    "build:ui": "node scripts/build-runtime.mts --ui-only",
+    "build:runtime": "node scripts/build-runtime.mts",
+    "typecheck": "tsc -p tsconfig.node.json --noEmit && tsc -p web/tsconfig.json",
+    "lint": "biome lint",
+    "format": "biome format --write",
+    "format:check": "biome format",
+    "check:boundaries": "biome lint --only=style/noRestrictedImports src/",
+    "pretest": "npm run build",
+    "test": "node --test \"dist/current/src/**/*.test.mjs\" \"dist/current/test/**/*.test.mjs\"",
+    "test:fast": "npm run build:node && node --test \"dist/current/src/**/*.test.mjs\"",
+    "test:web": "vitest run --config web/vitest.config.ts"
+  },
+  "devDependencies": {
+    "@base-ui/react": "1.9.0",
+    "@biomejs/biome": "2.6.9",
+    "@dagrejs/dagre": "3.1.3",
+    "@kb.ui/react": "0.14.0",
+    "@testing-library/dom": "10.4.1",
+    "@testing-library/react": "16.3.3",
+    "@types/node": "24.12.0",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@xyflow/react": "13.0.2",
+    "jsdom": "29.1.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "7.0.2",
+    "vite": "8.3.8",
+    "vitest": "4.1.12"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

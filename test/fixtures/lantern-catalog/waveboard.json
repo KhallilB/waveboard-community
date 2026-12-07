@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "project": "Lantern Catalog",
+  "paths": {
+    "docs": "docs"
+  },
+  "tickets": {
+    "idPrefix": "LANTERN"
+  }
+}

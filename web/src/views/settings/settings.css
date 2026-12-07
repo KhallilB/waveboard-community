@@ -1,0 +1,73 @@
+.wb-settings {
+  box-sizing: border-box;
+  min-width: 0;
+  max-inline-size: 72rem;
+  margin-inline: auto;
+  padding: clamp(var(--kb-space-4), 4vw, var(--kb-space-8));
+  animation: wb-settings-enter var(--kb-motion-duration-base) var(--kb-motion-easing-enter) both;
+}
+.wb-settings > .kb-settings-header {
+  padding-block-end: var(--kb-space-4);
+  border-block-end: 1px solid var(--kb-color-border);
+}
+.wb-settings .wb-settings-tabs {
+  display: grid;
+  grid-template-columns: 12rem minmax(0, 1fr);
+  align-items: start;
+  gap: var(--kb-space-8);
+}
+.wb-settings .wb-settings-tabs > [role="tablist"] {
+  position: sticky;
+  inset-block-start: var(--kb-space-4);
+}
+.wb-settings [role="tabpanel"] {
+  min-width: 0;
+  max-inline-size: 44rem;
+}
+.wb-settings [role="tabpanel"]:not([hidden]) {
+  animation: wb-settings-enter var(--kb-motion-duration-base) var(--kb-motion-easing-enter) both;
+}
+.wb-settings fieldset + fieldset {
+  margin-block-start: var(--kb-space-6);
+}
+.wb-settings ul {
+  display: grid;
+  gap: var(--kb-space-3);
+  padding-inline-start: var(--kb-space-4);
+}
+.wb-settings-board-info {
+  display: grid;
+  grid-template-columns: minmax(8rem, auto) minmax(0, 1fr);
+  gap: var(--kb-space-2) var(--kb-space-4);
+  margin: 0;
+}
+.wb-settings-board-info dt {
+  color: var(--kb-color-muted);
+  font-size: var(--kb-text-small-size);
+}
+.wb-settings-board-info dd {
+  margin: 0;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+@keyframes wb-settings-enter {
+  from {
+    opacity: 0;
+    transform: translateY(var(--kb-space-2));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wb-settings,
+  .wb-settings [role="tabpanel"]:not([hidden]) {
+    animation: none;
+  }
+}
+@media (max-width: 42rem) {
+  .wb-settings .wb-settings-tabs {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--kb-space-4);
+  }
+  .wb-settings .wb-settings-tabs > [role="tablist"] {
+    position: relative;
+  }
+}

@@ -1,0 +1,214 @@
+body {
+  margin: 0;
+  background: var(--kb-color-bg);
+  color: var(--kb-color-fg);
+  font-family: var(--kb-font-sans);
+}
+
+.waveboard-shell {
+  display: grid;
+  gap: var(--kb-space-4);
+  max-inline-size: 92rem;
+  margin-inline: auto;
+  padding: clamp(var(--kb-space-4), 4vw, var(--kb-space-8));
+}
+
+.waveboard-shell[hidden] {
+  display: none;
+}
+
+#root:has(> .waveboard-shell > .task-page .task-conversation-header) {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  block-size: 100dvh;
+  overflow: clip;
+}
+
+.waveboard-shell:has(> .task-page .task-conversation-header) {
+  display: flex;
+  flex-direction: column;
+  inline-size: 100%;
+  box-sizing: border-box;
+  min-block-size: 0;
+  padding-block-end: var(--kb-space-4);
+}
+
+@media (width > 790px) {
+  .waveboard-shell:has(> .task-page .task-conversation-header) {
+    padding-block-start: var(--kb-space-3);
+  }
+}
+
+.waveboard-shell > .task-page:has(.task-conversation-header) {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  min-inline-size: 0;
+}
+
+@media (max-height: 500px) {
+  .waveboard-shell:has(> .task-page .task-conversation-header) {
+    padding-block: var(--kb-space-1);
+  }
+}
+
+/* Wide Task Details keeps its own scrollable panels. */
+@media (width > 790px) {
+  #root:has(> .waveboard-shell > .task-page) {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    block-size: 100dvh;
+  }
+
+  .waveboard-shell:has(> .task-page) {
+    display: flex;
+    flex-direction: column;
+    inline-size: 100%;
+    box-sizing: border-box;
+    min-block-size: 0;
+    padding-block-end: var(--kb-space-4);
+  }
+
+  .waveboard-shell > .task-page {
+    flex: 1 1 auto;
+    min-block-size: 0;
+  }
+}
+
+.react-flow {
+  --xy-background-color: var(--kb-color-bg);
+  --xy-background-pattern-color: var(--kb-color-border);
+  --xy-node-background-color: var(--kb-color-surface);
+  --xy-node-color: var(--kb-color-fg);
+  --xy-node-border: 1px solid var(--kb-color-border);
+  --xy-node-border-radius: var(--kb-radius-md);
+  --xy-node-boxshadow-selected: 0 0 0 2px var(--kb-viz-current);
+  --xy-edge-stroke: var(--kb-color-muted);
+  --xy-edge-stroke-selected: var(--kb-viz-path);
+  --xy-edge-label-background-color: var(--kb-color-surface);
+  --xy-edge-label-color: var(--kb-color-fg);
+  --xy-handle-background-color: var(--kb-viz-frontier);
+  --xy-handle-border-color: var(--kb-color-surface);
+  --xy-connectionline-stroke: var(--kb-viz-path);
+  --xy-controls-button-background-color: var(--kb-color-surface);
+  --xy-controls-button-background-color-hover: var(--kb-viz-current-bg);
+  --xy-controls-button-border-color: var(--kb-color-border);
+  --xy-controls-button-color: var(--kb-color-fg);
+  --xy-controls-button-color-hover: var(--kb-viz-current-fg);
+  --xy-minimap-background-color: var(--kb-color-surface);
+  --xy-minimap-mask-background-color: var(--kb-color-overlay);
+  --xy-minimap-node-background-color: var(--kb-viz-visited);
+  --xy-minimap-node-stroke-color: var(--kb-color-border);
+  --xy-attribution-background-color: var(--kb-color-surface);
+}
+
+@media (max-width: 550px) {
+  .waveboard-sheet {
+    position: fixed;
+    inset: auto 0 0;
+    inline-size: 100%;
+    max-inline-size: none;
+    max-block-size: 90dvh;
+    box-sizing: border-box;
+    overflow: auto;
+    translate: none;
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+    padding-block-end: max(var(--kb-space-4), env(safe-area-inset-bottom));
+  }
+}
+
+@media (any-pointer: coarse) {
+  :is(button, [role="button"], [data-touch-target]) {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+}
+
+/* Lavender mist: pastel fills carry state; same-hue inks carry text, borders and focus. */
+@media (forced-colors: none) {
+  @layer waveboard.theme {
+    :root {
+      --wb-rim: light-dark(#ffffff, #ffffff17);
+      --wb-shade: light-dark(#3a346014, #00000047);
+      --wb-drop: light-dark(#3a346026, #00000073);
+      --wb-drop-soft: light-dark(#3a346038, #00000080);
+      --wb-drop-accent: light-dark(#4a3b9e40, #00000080);
+
+      --kb-color-bg: light-dark(#eeedf3, #111114);
+      --kb-color-fg: light-dark(#1c1b26, #f3f3f7);
+      --kb-color-muted: light-dark(#4a4760, #b9b9c6);
+      --kb-color-surface: light-dark(#e3e1ec, #18181d);
+      --kb-color-border: light-dark(#beb9d0, #3e3e48);
+      --kb-color-overlay: light-dark(#1c1b2673, #000000b3);
+      --kb-color-ring: light-dark(#5b4bb8, #cfc5f7);
+      --kb-color-accent: light-dark(#5b4bb8, #cfc5f7);
+      --kb-color-accent-hover: light-dark(#4a3b9e, #ddd5fa);
+      --kb-color-accent-fg: light-dark(#ffffff, #211a4a);
+      --kb-color-accent-ink: light-dark(#4a3b9e, #d9d0f9);
+      --kb-color-action: light-dark(#c4b8ef, #cfc5f7);
+      --kb-color-action-hover: light-dark(#b6a8e9, #ddd5fa);
+      --kb-color-action-fg: light-dark(#231a55, #211a4a);
+      --kb-color-danger: light-dark(#a23b5a, #f4a7bc);
+      --kb-color-danger-hover: light-dark(#8c3550, #f8c3d2);
+      --kb-color-danger-fg: light-dark(#ffffff, #3a1622);
+      --kb-color-info: light-dark(#4a6296, #afc4ee);
+      --kb-color-info-fg: light-dark(#ffffff, #121e38);
+      --kb-color-success: light-dark(#2f6b4e, #a9d9bd);
+      --kb-color-success-fg: light-dark(#ffffff, #10291b);
+      --kb-color-warning: light-dark(#7a5a10, #ebcf86);
+      --kb-color-warning-fg: light-dark(#ffffff, #2e230a);
+
+      --kb-viz-current: var(--kb-color-accent);
+      --kb-viz-current-bg: light-dark(#e4dff7, #2b2840);
+      --kb-viz-current-fg: light-dark(#33287a, #e2dcfb);
+      --kb-viz-visited: light-dark(#4f8f82, #9fd3c6);
+      --kb-viz-visited-bg: light-dark(#dcefea, #1d3530);
+      --kb-viz-visited-fg: light-dark(#24564c, #c9ede3);
+      --kb-viz-changed-bg: light-dark(#f5ebcb, #3a3015);
+      --kb-viz-changed-fg: light-dark(#6c5413, #f0dda6);
+      --kb-viz-error-bg: light-dark(#f6dce2, #3e2030);
+      --kb-viz-error-fg: light-dark(#8c3550, #f7c9d6);
+      --kb-viz-path: var(--kb-color-accent-ink);
+      --kb-viz-path-bg: light-dark(#ece2f4, #2e2638);
+      --kb-viz-path-fg: light-dark(#5a2f7e, #ebd3f7);
+
+      --kb-material-chrome-bg: light-dark(#1c1b26, #0b0b0e);
+      --kb-material-chrome-fg: light-dark(#eeedf3, #f3f3f7);
+      --kb-material-chrome-muted: light-dark(#c9c5d8, #b9b9c6);
+      --kb-material-surface-bg: light-dark(#ffffff, #1e1e24);
+      --kb-material-field-bg: light-dark(#faf9fd, #15151a);
+      --kb-material-control-border: light-dark(#7a7494, #8e8e9e);
+      --kb-material-soft-border: light-dark(#dcd8e8, #2f2f38);
+      --kb-material-raised-top: light-dark(#ffffff, #2b2b33);
+      --kb-material-raised-bottom: light-dark(#f0eef6, #232329);
+      --kb-material-raised-border: light-dark(#b4aeca, #4a4a55);
+      --kb-material-raised-shadow:
+        inset 0 1px 0 var(--wb-rim), inset 0 -1px 0 var(--wb-shade), 0 1px 2px var(--wb-drop),
+        0 2px 6px -3px var(--wb-drop-soft);
+      --kb-material-panel-shadow:
+        inset 0 1px 0 var(--wb-rim), 0 1px 2px var(--wb-drop), 0 8px 20px -14px var(--wb-drop-soft);
+      --kb-material-pressed-shadow: inset 0 1px 2px var(--wb-drop-soft), inset 0 -1px 0 var(--wb-rim);
+      --kb-material-field-shadow: inset 0 1px 2px var(--wb-shade), 0 1px 0 var(--wb-rim);
+      --kb-material-inlay-shadow: inset 0 1px 0 var(--wb-rim), 0 1px 1px var(--wb-shade);
+      --kb-material-accent-shadow:
+        inset 0 1px 0 light-dark(#ffffff66, #ffffff55), 0 1px 2px var(--wb-drop-accent),
+        0 2px 6px -3px var(--wb-drop-accent);
+      --kb-material-float-shadow:
+        inset 0 1px 0 var(--wb-rim), 0 2px 6px var(--wb-drop), 0 24px 56px -20px var(--wb-drop-soft);
+      --kb-card-shadow: var(--kb-material-raised-shadow), 0 10px 24px -18px var(--wb-drop-soft);
+    }
+  }
+}
+
+.wb-tool-page-header {
+  padding-block: var(--kb-space-2) var(--kb-space-4);
+  border-block-end: 1px solid var(--kb-color-border);
+}
+
+.wb-tool-page-header p {
+  max-inline-size: 65ch;
+  margin-block: var(--kb-space-2) 0;
+  color: var(--kb-color-muted);
+}

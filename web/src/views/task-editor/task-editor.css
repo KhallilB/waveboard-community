@@ -1,0 +1,30 @@
+.task-editor-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--kb-spacing-md, 0.75rem);
+}
+
+@media (min-width: 560px) {
+  .task-editor-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.task-draft-review {
+  display: grid;
+  gap: var(--kb-spacing-xs, 0.25rem);
+}
+
+.task-draft-review h3,
+.task-draft-review p {
+  margin: 0;
+}
+
+.task-draft-review p {
+  color: var(--kb-color-muted);
+}
+
+.task-draft-details > summary {
+  cursor: pointer;
+  padding-block: var(--kb-spacing-sm, 0.5rem);
+}

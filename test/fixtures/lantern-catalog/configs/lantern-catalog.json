@@ -1,0 +1,14 @@
+{
+  "project": "Lantern Catalog",
+  "repo": ".",
+  "watch": false,
+  "observePrs": false,
+  "notesFile": ".demo-state/notes.json",
+  "presets": [
+    {
+      "id": "demo",
+      "name": "Lantern Catalog Demo",
+      "source": { "type": "waveboard" }
+    }
+  ]
+}

@@ -1,0 +1,400 @@
+.waveboard-flow-viewport {
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--kb-color-border);
+  border-radius: var(--kb-radius-md);
+  background:
+    radial-gradient(120% 90% at 18% 0%, color-mix(in srgb, var(--kb-color-accent) 7%, transparent), transparent 62%),
+    radial-gradient(90% 80% at 88% 100%, color-mix(in srgb, var(--kb-viz-current) 6%, transparent), transparent 58%),
+    var(--kb-color-bg);
+}
+
+.waveboard-flow-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 32px;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 11px;
+  color: var(--kb-color-muted);
+}
+
+.waveboard-flow-node {
+  display: grid;
+  color: var(--xy-node-color);
+  background: var(--xy-node-background-color);
+  border: 1px solid var(--kb-color-border);
+  border-radius: var(--kb-radius-md);
+  box-shadow: 0 3px 10px -4px color-mix(in srgb, var(--kb-color-fg) 12%, transparent);
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    background-color 180ms ease;
+}
+
+.waveboard-flow-node[data-root="true"] {
+  border-color: var(--kb-color-muted);
+}
+
+.waveboard-flow-node[data-on-route="true"] {
+  border-color: var(--xy-edge-stroke-selected);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--xy-edge-stroke-selected) 32%, transparent);
+}
+
+.waveboard-flow-node[data-selected="true"] {
+  border-color: var(--xy-edge-stroke-selected);
+  box-shadow: var(--xy-node-boxshadow-selected);
+  animation: wb-flow-node-pulse 2.4s ease-in-out infinite;
+}
+
+.waveboard-flow-node[data-open="true"] {
+  border-color: var(--kb-color-accent);
+  background: color-mix(in srgb, var(--kb-color-accent) 5%, var(--xy-node-background-color));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--kb-color-accent) 36%, transparent);
+  animation: wb-flow-node-pulse 2.4s ease-in-out infinite;
+}
+
+.waveboard-flow-meta {
+  order: -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.waveboard-flow-id {
+  font-family: var(--kb-font-mono);
+  font-size: 0.72rem;
+  font-weight: var(--kb-font-weight-medium);
+  color: var(--kb-color-muted);
+  letter-spacing: 0.02em;
+}
+
+.waveboard-flow-open {
+  color: var(--kb-color-accent-ink, var(--kb-color-accent));
+  font-size: 0.72rem;
+  font-weight: var(--kb-font-weight-strong);
+}
+
+.waveboard-flow-root-label {
+  color: var(--kb-color-muted);
+  font-size: 0.68rem;
+  font-weight: var(--kb-font-weight-medium);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.waveboard-flow-viewport[data-view="pickup"] .waveboard-flow-node[data-root="true"] {
+  border-color: var(--kb-viz-current);
+  background: var(--kb-viz-current-bg);
+}
+
+.waveboard-flow-node .react-flow__handle {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.waveboard-flow-node button {
+  pointer-events: auto;
+  min-width: 0;
+  border: 0;
+  border-radius: 7px;
+  margin: 0;
+  color: inherit;
+  background: transparent;
+  text-align: start;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  font-family: inherit;
+}
+
+.waveboard-flow-node button:hover {
+  background: color-mix(in srgb, var(--xy-edge-stroke-selected) 8%, transparent);
+}
+
+.waveboard-flow-node button:focus-visible {
+  outline: 2px solid var(--xy-edge-stroke-selected);
+  outline-offset: -2px;
+}
+
+.waveboard-flow-node button:disabled {
+  cursor: default;
+}
+
+.waveboard-flow-task {
+  display: grid;
+  align-content: center;
+  gap: 7px;
+  min-height: 68px;
+  padding: 12px 14px;
+}
+
+.waveboard-flow-task strong {
+  font-size: 14px;
+  font-weight: var(--kb-font-weight-strong);
+  line-height: 1.38;
+  color: var(--kb-color-fg);
+}
+
+.waveboard-flow-status {
+  justify-self: start;
+  width: fit-content;
+}
+
+.waveboard-flow-status,
+.waveboard-flow-relation {
+  font-size: 12px;
+  color: var(--kb-color-muted);
+}
+
+.waveboard-flow-status[data-kind="ready"] {
+  font-weight: 650;
+  color: var(--xy-node-color);
+}
+
+.waveboard-flow-shared {
+  color: var(--xy-edge-stroke-selected);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.waveboard-flow-node .waveboard-flow-branch {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--kb-color-border);
+  border-radius: 0 0 7px 7px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--xy-edge-stroke-selected);
+}
+
+.waveboard-flow-chevron {
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+}
+
+.waveboard-flow-branch[aria-expanded="true"] .waveboard-flow-chevron {
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.waveboard-flow-connections {
+  border-top: 1px solid var(--kb-color-border);
+  padding: 7px 6px 5px;
+}
+
+.waveboard-flow-relation {
+  display: block;
+  padding: 0 6px;
+  font-weight: 650;
+}
+
+.waveboard-flow-connections ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.waveboard-flow-node .waveboard-flow-target {
+  width: 100%;
+  min-height: 30px;
+  padding: 4px 6px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--xy-edge-stroke-selected);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.waveboard-flow-viewport[data-compact="true"] :is(.waveboard-flow-branch, .waveboard-flow-target) {
+  min-height: 50px;
+}
+
+.waveboard-flow-viewport .react-flow__edge-path {
+  stroke: var(--xy-edge-stroke);
+  stroke-width: 1.5;
+}
+
+.waveboard-flow-viewport .waveboard-flow-edge-muted {
+  opacity: 0.28;
+}
+
+.waveboard-flow-viewport .waveboard-flow-edge-highlighted .react-flow__edge-path {
+  stroke: var(--xy-edge-stroke-selected);
+  stroke-width: 2.5;
+}
+
+.waveboard-flow-viewport .waveboard-flow-edge-shared .react-flow__edge-path {
+  stroke: var(--xy-edge-stroke-selected);
+  stroke-width: 2;
+}
+
+.waveboard-flow-edge-halo {
+  fill: none;
+  stroke: color-mix(in srgb, var(--xy-edge-stroke-selected) 18%, var(--kb-color-bg));
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+
+.waveboard-flow-edge-flow {
+  fill: none;
+  stroke: color-mix(in srgb, var(--xy-edge-stroke-selected) 56%, var(--xy-edge-stroke));
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-dasharray: 5 11;
+  animation: wb-flow-dash 1.9s linear infinite;
+  pointer-events: none;
+}
+
+.waveboard-flow-edge-flow[data-highlighted="true"] {
+  stroke: var(--xy-edge-stroke-selected);
+  stroke-width: 2.75;
+  stroke-dasharray: 7 9;
+  animation-duration: 1.05s;
+}
+
+@keyframes wb-flow-dash {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -16;
+  }
+}
+
+@keyframes wb-flow-node-pulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 2px color-mix(in srgb, var(--kb-color-accent) 42%, transparent),
+      0 6px 16px -6px color-mix(in srgb, var(--kb-color-accent) 26%, transparent);
+  }
+  50% {
+    box-shadow:
+      0 0 0 5px color-mix(in srgb, var(--kb-color-accent) 18%, transparent),
+      0 8px 20px -6px color-mix(in srgb, var(--kb-color-accent) 34%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .waveboard-flow-edge-flow,
+  .waveboard-flow-node[data-selected="true"],
+  .waveboard-flow-node[data-open="true"] {
+    animation: none;
+  }
+}
+
+.waveboard-flow-viewport .react-flow__controls-button {
+  color: var(--xy-controls-button-color);
+  background: var(--xy-controls-button-background-color);
+  border-bottom-color: var(--xy-controls-button-border-color);
+}
+
+.waveboard-flow-viewport .react-flow__controls-button svg {
+  fill: currentColor;
+}
+
+@media (pointer: coarse) {
+  .waveboard-flow-viewport .react-flow__controls-button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+.wb-dependency-graph {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--kb-space-3);
+}
+
+.wb-dependency-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--kb-space-2) var(--kb-space-3);
+}
+
+.wb-dependency-heading {
+  min-inline-size: 0;
+}
+
+.wb-dependency-heading h2 {
+  margin: 0;
+  font-size: 1.125rem;
+  line-height: 1.3;
+}
+
+.wb-dependency-heading p {
+  margin: 0.2rem 0 0;
+  color: var(--kb-color-muted);
+  font-size: var(--kb-text-small-size);
+}
+
+.wb-dependency-header-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--kb-space-1);
+  min-block-size: var(--kb-button-height-md, 2rem);
+}
+
+.wb-dependency-body {
+  display: grid;
+  gap: var(--kb-space-3);
+  min-inline-size: 0;
+}
+
+.wb-dependency-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--kb-space-2);
+}
+
+.wb-direction-count {
+  margin-inline-start: var(--kb-space-1);
+  color: var(--kb-color-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.wb-dependency-inspector {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+  gap: var(--kb-space-2);
+  padding: var(--kb-space-3);
+  border: 1px solid var(--kb-color-border);
+  border-radius: var(--kb-radius-md);
+}
+
+.wb-dependency-inspector-summary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--kb-space-1) var(--kb-space-2);
+}
+
+.wb-dependency-inspector-summary .kb-status {
+  max-inline-size: 100%;
+  white-space: normal;
+}
+
+[data-corner-reserved="true"] .wb-dependency-body {
+  padding-block-end: 4rem;
+}
+
+.waveboard-flow-viewport[data-compact="true"][data-corner-reserved="true"] .react-flow__controls {
+  bottom: 3.5rem;
+}
+
+.waveboard-flow-viewport[data-corner-reserved="true"] .react-flow__attribution {
+  display: none;
+}

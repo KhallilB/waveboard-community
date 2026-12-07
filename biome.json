@@ -1,0 +1,201 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.9/schema.json",
+  "files": {
+    "includes": ["src/**", "web/**", "test/**", "scripts/**", "!**/dist", "!**/node_modules"]
+  },
+  "assist": {
+    "includes": ["biome.json", "web/**"]
+  },
+  "formatter": {
+    "enabled": true,
+    "includes": ["biome.json", "web/**"],
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 120
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "single"
+    }
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "a11y": {
+        "noStaticElementInteractions": "warn"
+      },
+      "correctness": {
+        "noEmptyCharacterClassInRegex": "off",
+        "useExhaustiveDependencies": "warn"
+      },
+      "suspicious": {
+        "noAssignInExpressions": "off",
+        "noControlCharactersInRegex": "off",
+        "noImplicitAnyLet": "off",
+        "noNonNullAssertedOptionalChain": "warn",
+        "useIterableCallbackReturn": "off"
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["src/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["web", "web/**", "**/web", "**/web/**"],
+                    "message": "Backend src/ modules cannot import from web/."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/tasks/**", "src/board/**", "src/docs/**", "!**/*.test.*", "!**/*.spec.*"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["web", "web/**", "**/web", "**/web/**"],
+                    "message": "Backend src/ modules cannot import from web/."
+                  },
+                  {
+                    "group": [
+                      "cli/**",
+                      "**/cli/**",
+                      "http/**",
+                      "**/http/**",
+                      "mcp/**",
+                      "**/mcp/**"
+                    ],
+                    "message": "Core modules (tasks, board, docs) cannot import transport layers (http, mcp, cli)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "src/tasks/task.*",
+        "src/tasks/graph.*",
+        "src/tasks/ready.*",
+        "src/tasks/snapshot.*",
+        "src/docs/check.*",
+        "src/docs/templates.*",
+        "!**/*.test.*",
+        "!**/*.spec.*"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["web", "web/**", "**/web", "**/web/**"],
+                    "message": "Backend src/ modules cannot import from web/."
+                  },
+                  {
+                    "group": [
+                      "node:fs",
+                      "node:fs/promises",
+                      "fs",
+                      "fs/promises",
+                      "node:child_process",
+                      "child_process"
+                    ],
+                    "message": "Pure domain module cannot import filesystem or child_process builtins."
+                  },
+                  {
+                    "group": [
+                      "cli/**",
+                      "**/cli/**",
+                      "http/**",
+                      "**/http/**",
+                      "mcp/**",
+                      "**/mcp/**"
+                    ],
+                    "message": "Pure domain module cannot import transport layers (http, mcp, cli)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/domain/**", "!**/*.test.*", "!**/*.spec.*"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["web", "web/**", "**/web", "**/web/**"],
+                    "message": "Backend src/ modules cannot import from web/."
+                  },
+                  {
+                    "group": ["node:*", "!node:crypto", "!node:path"],
+                    "message": "Pure domain module can only import node:crypto or node:path from node:* builtins."
+                  },
+                  {
+                    "group": [
+                      "fs",
+                      "fs/promises",
+                      "child_process",
+                      "os",
+                      "http",
+                      "https",
+                      "net",
+                      "dgram",
+                      "tls",
+                      "worker_threads",
+                      "cluster",
+                      "process"
+                    ],
+                    "message": "Pure domain module cannot import Node I/O builtins."
+                  },
+                  {
+                    "group": [
+                      "cli/**",
+                      "**/cli/**",
+                      "http/**",
+                      "**/http/**",
+                      "mcp/**",
+                      "**/mcp/**",
+                      "infra/**",
+                      "**/infra/**",
+                      "board/**",
+                      "**/board/**"
+                    ],
+                    "message": "Pure domain module cannot import outer layers."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+#!/usr/bin/env node
+import { existsSync, readdirSync, realpathSync } from 'node:fs';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const dist = new URL('../dist/', import.meta.url);
+const local = [new URL('current/', dist), new URL('package-current/', dist)].find(existsSync);
+let runtime = realpathSync(local ?? new URL('runtime/', dist));
+if (!local && !existsSync(join(runtime, 'src'))) {
+  const generations = readdirSync(runtime, { withFileTypes: true })
+    .filter(entry => entry.isDirectory() && /^[0-9a-f]{64}$/.test(entry.name));
+  if (generations.length !== 1) throw new Error('Expected one packaged Waveboard runtime generation');
+  runtime = join(runtime, generations[0].name);
+}
+await import(pathToFileURL(join(runtime, 'src/cli/index.js')).href);
