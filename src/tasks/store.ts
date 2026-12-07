@@ -58,7 +58,8 @@ export interface ClaimCollectionOptions {
 type StoreOptions = TaskSourceOptions & {
   worktreePrefix?: string; verifyCmd?: string; requireTasksDir?: boolean; noReplaceObjects?: boolean;
   now?: string; expectedRevision?: string | null; remote?: string; branch?: string; repoDir?: string;
-  postCloseCommands?: readonly string[]; sign?: boolean; push?: boolean; fetch?: boolean; expectedBase?: string;
+  postCloseCommands?: readonly string[]; allowedPostCloseCommands?: readonly string[];
+  sign?: boolean; push?: boolean; fetch?: boolean; expectedBase?: string;
   onProgress?: ((step: StoreStep, steps: readonly StoreStep[]) => void) | null;
   observePrs?: boolean; openPrs?: readonly OpenPrClaimSource[] | null;
   listOpenPrs?: ((repoDir: string) => readonly OpenPrClaimSource[] | null) | null;
@@ -78,6 +79,34 @@ const mapDomainError = (err: unknown) => !(err instanceof TaskValidationError) ?
   : fail(err.code === 'AC_NOT_FOUND' ? 404 : err.code === 'AC_FROZEN' ? 409 : 400, err.code, err.message, err.details ? { details: err.details } : {});
 const sortById = (tasks: Task[]) => tasks.sort((a, b) => a.id.localeCompare(b.id));
 const gitAsync = (cwd: string, args: string[], env = EXEC_ENV, timeout = 30000) => execFileAsync('git', ['-C', cwd, ...args], { cwd, timeout, env, maxBuffer: 10 * 1024 * 1024 });
+const toCommandList = (raw: readonly string[] | undefined): string[] =>
+  Array.isArray(raw) ? raw.filter((cmd): cmd is string => typeof cmd === 'string' && cmd.length > 0) : [];
+
+// Exact-string allowlist check prevents untrusted repo manifests from executing arbitrary shell commands.
+function resolveAuthorizedPostCloseCommands(
+  projectCommands: readonly string[],
+  projectOwnsDocs: boolean,
+  configuredCommands: readonly string[] | undefined,
+  configuredAllowlist: readonly string[] | undefined,
+): { ok: true; commands: string[] } | { ok: false; unallowlisted: string[] } {
+  const localCommands = toCommandList(configuredCommands);
+  const allowed = new Set<string>([...toCommandList(configuredAllowlist), ...localCommands]);
+  if ((projectOwnsDocs || configuredCommands === undefined) && projectCommands.length) {
+    const unallowlisted = [...new Set(projectCommands.filter((cmd) => !allowed.has(cmd)))];
+    if (unallowlisted.length) return { ok: false, unallowlisted };
+  }
+  const commands = projectOwnsDocs
+    ? [...projectCommands, ...localCommands.filter((cmd) => !projectCommands.includes(cmd))]
+    : configuredCommands !== undefined
+      ? localCommands
+      : [...projectCommands];
+  return { ok: true, commands };
+}
+
+function formatUnallowlistedPostCloseError(unallowlisted: readonly string[]): string {
+  const listed = unallowlisted.map((cmd) => `\`${cmd}\``).join(', ');
+  return `Refusing to run unallowlisted repository postCloseCommands: ${listed}. Add each exact command string to "allowedPostCloseCommands" (or "postCloseCommands") in your local project config (~/.local/share/waveboard/configs/<slug>.json) to opt in.`;
+}
 
 function summarizeCommandFailure(error: unknown, fallback = 'command failed'): string {
   const err = error as { stderr?: string | Buffer; stdout?: string | Buffer; message?: string } | null;
@@ -622,6 +651,7 @@ export function createWaveboardSource(preset: TaskSourcePreset = {}, config: Tas
     const transactionEnv = { ...EXEC_ENV, GIT_NO_REPLACE_OBJECTS: '1' };
     const gitRepo = opts.repoDir || preset.gitRepo || repoRoot;
     const configuredCommands = opts.postCloseCommands ?? preset.postCloseCommands ?? config.postCloseCommands;
+    const configuredAllowlist = opts.allowedPostCloseCommands ?? preset.allowedPostCloseCommands ?? config.allowedPostCloseCommands;
     const sign = opts.sign ?? (config.signCloseCommit !== false), push = opts.push !== false;
     const tracker = makeStepTracker(opts.onProgress || null);
     const abort = (entry: StoreStep | null, status: number, error: string) => { if (entry) tracker.finish(entry, 'error', error); return { ok: false as const, status, error, steps: tracker.steps }; };
@@ -666,9 +696,12 @@ export function createWaveboardSource(preset: TaskSourcePreset = {}, config: Tas
       const subdir = getSubdir(tmpManifest);
       const projectOwnsDocs = tmpManifest.tickets.closeoutDocs === 'project';
       const projectCommands: readonly string[] = tmpManifest.tickets.postCloseCommands;
-      const postCloseCommands = projectOwnsDocs
-        ? [...projectCommands, ...(configuredCommands || []).filter(command => !projectCommands.includes(command))]
-        : configuredCommands ?? projectCommands;
+      const authorized = resolveAuthorizedPostCloseCommands(projectCommands, projectOwnsDocs, configuredCommands, configuredAllowlist);
+      if (!authorized.ok) {
+        const sAllow = tracker.start('post_close', 'Verify post-close command allowlist');
+        return abort(sAllow, 403, formatUnallowlistedPostCloseError(authorized.unallowlisted));
+      }
+      const postCloseCommands = authorized.commands;
       const loadTasks = () => listTasks({ worktreePath: realTmp });
       const { index, graph } = tmpManifest.paths;
       const hasTraceability = [index, graph].some(file => fs.existsSync(path.join(realTmp, file)));
@@ -719,14 +752,10 @@ export function createWaveboardSource(preset: TaskSourcePreset = {}, config: Tas
         }
       }
 
-      const cmdEnv = {
-        ...checkoutEnv,
-        MISE_TRUSTED_CONFIG_PATHS: [process.env.MISE_TRUSTED_CONFIG_PATHS, tmpDir, realTmp].filter(Boolean).join(':'),
-      };
       for (let i = 0; i < postCloseCommands.length; i += 1) {
         const cmd = postCloseCommands[i], sCmd = tracker.start('post_close', `Post-close check ${i + 1}/${postCloseCommands.length}`, cmd);
         try {
-          const { stdout } = await execFileAsync('sh', ['-c', cmd], { cwd: realTmp, timeout: 60000, env: cmdEnv, maxBuffer: 10 * 1024 * 1024 });
+          const { stdout } = await execFileAsync('sh', ['-c', cmd], { cwd: realTmp, timeout: 60000, env: checkoutEnv, maxBuffer: 10 * 1024 * 1024 });
           tracker.finish(sCmd, 'ok', (String(stdout || '').trim().split(/\r?\n/).find(Boolean) || 'ok').slice(0, 120));
         } catch (err) { return abort(sCmd, 500, `Post-close check failed (${cmd}): ${summarizeCommandFailure(err, 'post-close command failed')}`); }
       }
@@ -746,14 +775,14 @@ export function createWaveboardSource(preset: TaskSourcePreset = {}, config: Tas
       }
 
       const sCommit = tracker.start('commit', sign ? 'Create SSH-signed commit' : 'Create commit');
-      await gitAsync(realTmp, ['add', '-A'], cmdEnv, 10000);
+      await gitAsync(realTmp, ['add', '-A'], checkoutEnv, 10000);
       const prSuffix = prNums.size ? ` (${[...prNums].sort((a, b) => a - b).map((n) => `PR #${n}`).join(', ')})` : '';
       const summary = `chore(tasks): close ${closedIds.join(', ')}${prSuffix}`;
       const msg = summary.length <= 100 ? summary : `chore(tasks): close ${closedIds.length} tasks`;
       const body = closedIds.length > 1 || msg !== summary ? ['-m', ['Task closeout references', ...references].join('\n')] : [];
-      try { await gitAsync(realTmp, ['commit', ...(sign ? ['-S'] : []), '-m', msg, ...body], cmdEnv, 30000); }
+      try { await gitAsync(realTmp, ['commit', ...(sign ? ['-S'] : []), '-m', msg, ...body], checkoutEnv, 30000); }
       catch (err) { return abort(sCommit, 500, `Commit failed: ${summarizeCommandFailure(err, 'git commit failed')}`); }
-      const commitSha = (await gitAsync(realTmp, ['rev-parse', 'HEAD'], cmdEnv, 5000)).stdout.trim();
+      const commitSha = (await gitAsync(realTmp, ['rev-parse', 'HEAD'], checkoutEnv, 5000)).stdout.trim();
       tracker.finish(sCommit, 'ok', `${commitSha.slice(0, 8)} · ${msg}`);
 
       if (push) {
@@ -767,7 +796,7 @@ export function createWaveboardSource(preset: TaskSourcePreset = {}, config: Tas
         }
         // The automatic closeout must push onto the revision that supplied its evidence.
         const lease = opts.expectedBase ? [`--force-with-lease=${dest}:${opts.expectedBase}`] : [];
-        try { await gitAsync(realTmp, ['push', ...lease, remote, `refs/heads/${localBranch}:${dest}`], cmdEnv, 60000); }
+        try { await gitAsync(realTmp, ['push', ...lease, remote, `refs/heads/${localBranch}:${dest}`], checkoutEnv, 60000); }
         catch (err) { return abort(sPush, 502, `Push failed: ${summarizeCommandFailure(err, 'git push failed')}`); }
         await fetchGitRef(gitRepo, remote, branch);
         tracker.finish(sPush, 'ok', `Pushed ${commitSha.slice(0, 8)} to ${remote}/${branch}`);

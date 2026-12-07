@@ -14,6 +14,16 @@ write, it must be `same-origin` (loopback server-to-server clients may omit
 it). Live board HTML uses an enforcing per-response nonce Content Security
 Policy, and static HTML exports inline all assets with zero external requests.
 
+## Repository commands
+
+Repository-declared `tickets.postCloseCommands` in `waveboard.json` never
+execute automatically during task closeout. Each exact command string must be
+explicitly allowlisted in the machine-local project config
+(`~/.local/share/waveboard/configs/<slug>.json`) under `allowedPostCloseCommands`
+or matching local `postCloseCommands`. Unallowlisted or modified commands fail
+closed before spawning `sh -c`, and closeout does not add temporary worktrees
+to `MISE_TRUSTED_CONFIG_PATHS`.
+
 ## Local files and snapshots
 
 - Keep secrets, `.env` files, SSH keys, and credentials out of task files,
