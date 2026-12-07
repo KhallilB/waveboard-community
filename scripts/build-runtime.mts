@@ -16,6 +16,7 @@ import {
   utimesSync,
   writeFileSync,
 } from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -38,8 +39,10 @@ export interface PruneRuntimeResult {
 
 const checkout = fileURLToPath(new URL('..', import.meta.url));
 const dist = path.join(checkout, 'dist');
-const compiler = path.join(checkout, 'node_modules/typescript/bin/tsc');
-const vite = path.join(checkout, 'node_modules/vite/bin/vite.js');
+const require = createRequire(import.meta.url);
+// Resolve through Node module resolution so hoisted npm workspaces and standalone clones both work.
+const compiler = path.join(path.dirname(require.resolve('typescript/package.json')), 'bin/tsc');
+const vite = path.join(path.dirname(require.resolve('vite/package.json')), 'bin/vite.js');
 
 function run(script: string, args: string[], env?: NodeJS.ProcessEnv) {
   execFileSync(process.execPath, [script, ...args], { cwd: checkout, stdio: 'inherit', env });
