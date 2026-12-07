@@ -49,23 +49,42 @@ function defaultLoopbackOrigin(req: IncomingMessage) {
 function defaultReadJsonBody(req: IncomingMessage): Promise<JsonFields> {
   return new Promise((resolve, reject) => {
     let body = '';
+    let bytes = 0;
+    let settled = false;
+    const failRead = (err: Error) => {
+      if (settled) return;
+      settled = true;
+      reject(err);
+    };
     req.on('data', (chunk) => {
+      if (settled) return;
+      bytes += Buffer.isBuffer(chunk) ? chunk.length : Buffer.byteLength(chunk);
+      if (bytes > 1024 * 1024) {
+        req.destroy();
+        failRead(new Error('Body too large'));
+        return;
+      }
       body += chunk;
-      if (body.length > 1024 * 1024) reject(new Error('Body too large'));
     });
     req.on('end', () => {
+      if (settled) return;
+      settled = true;
       try {
         resolve(body ? (JSON.parse(body) as JsonFields) : {});
       } catch {
         reject(new Error('Invalid JSON body'));
       }
     });
-    req.on('error', reject);
+    req.on('error', (err) => failRead(err instanceof Error ? err : new Error(String(err))));
   });
 }
 
 function defaultSendJson(res: ServerResponse, status: number, body: unknown) {
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+  });
   res.end(JSON.stringify(body));
 }
 

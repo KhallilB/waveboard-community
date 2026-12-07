@@ -41,7 +41,7 @@ import { DEFAULT_ID_PREFIXES } from '../docs/templates.js';
 import { readDocsTree, safeResolveRepoPath, scanTestIndex } from '../docs/store.js';
 import { UNSUPPORTED_MUTATION, resolveTaskSource } from '../app/task-source.mjs';
 import type { TaskSource, TaskSourceConfig, TaskSourceOptions, TaskSourcePreset, TaskSourceTask } from '../app/task-source.mjs';
-import { allocateTopLevelId, assertNoClaimedIdConflict, collectClaimedTaskIds, type OpenPrClaimSource, type TaskMutationResult } from './store.js';
+import { allocateTopLevelId, assertNoClaimedIdConflict, assertRepoWorktreePath, collectClaimedTaskIds, type OpenPrClaimSource, type TaskMutationResult } from './store.js';
 
 type GraphOptions = NonNullable<Parameters<typeof computeWavePlan>[1]>;
 type PlanOptions = NonNullable<Parameters<typeof computeStackPlan>[2]>;
@@ -403,7 +403,8 @@ export function createTaskService({ config = {}, presets = config.presets || [],
     if (!preset) throw opts.presetId ? fail(404, 'PRESET_NOT_FOUND', `Preset "${opts.presetId}" not found`) : fail(400, 'NO_PRESET', 'No milestone presets configured');
     const source = resolveSrc(preset) as SyncTaskSource;
     const repoDir = preset.gitRepo || preset.source?.repo || preset.source?.root || config.repo || '';
-    const manifest = ((opts.worktreePath && loadProjectManifest(opts.worktreePath))
+    const worktreePath = opts.worktreePath !== undefined ? assertRepoWorktreePath(opts.worktreePath, repoDir) : undefined;
+    const manifest = ((worktreePath && loadProjectManifest(worktreePath))
       || (repoDir && loadProjectManifest(repoDir)) || config.manifest || DEFAULT_MANIFEST) as TaskServiceManifest;
     const checkpoints = preset.checkpoints || config.checkpoints || manifest.board?.checkpoints || [];
     const graphOpts = {
