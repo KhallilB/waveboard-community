@@ -76,6 +76,7 @@ export type TaskSourcePreset = {
   verifyCmd?: string;
   gitRepo?: string;
   postCloseCommands?: string[];
+  allowedPostCloseCommands?: string[];
 };
 
 export type TaskSourceConfig = {
@@ -83,6 +84,7 @@ export type TaskSourceConfig = {
   worktreePrefix?: string;
   verifyCmd?: string;
   postCloseCommands?: string[];
+  allowedPostCloseCommands?: string[];
   signCloseCommit?: boolean;
 };
 
@@ -92,6 +94,7 @@ export type CloseSourceOptions = {
   remote?: string;
   branch?: string;
   postCloseCommands?: readonly string[];
+  allowedPostCloseCommands?: readonly string[];
   sign?: boolean;
   push?: boolean;
   onProgress?: ((current: CloseOperationStep, steps: readonly CloseOperationStep[]) => void) | null;

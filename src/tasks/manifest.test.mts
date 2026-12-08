@@ -279,22 +279,27 @@ test('mergeManifestWithLocalConfig applies manifest defaults while local livePor
   assert.deepEqual(merged.seams, [{ id: 's1', label: 'Seam 1' }]);
   assert.deepEqual(merged.checkpoints, [{ id: 'c1', name: 'CP 1' }]);
   assert.deepEqual(merged.presets, manifest.board.presets);
-  assert.deepEqual(merged.postCloseCommands, ['waveboard docs check']);
-  const mergedManifest = merged.manifest;
+  assert.equal(merged.postCloseCommands, undefined);
+  const mergedManifest = merged.manifest as { schemaVersion: number; tickets: { postCloseCommands: string[] } };
   assert.ok(typeof mergedManifest === 'object' && mergedManifest !== null && 'schemaVersion' in mergedManifest);
   assert.equal(mergedManifest.schemaVersion, 1);
+  assert.deepEqual(mergedManifest.tickets.postCloseCommands, ['waveboard docs check']);
 
-  // Explicit local override of project/presets wins over manifest
+  // Explicit local override of project/presets/allowlist wins over manifest
   const overridden = mergeManifestWithLocalConfig(manifest, {
     project: 'LocalOverride',
     livePort: 4401,
     notesFile: '.local/override-notes.json',
     presets: [{ id: 'local', name: 'Local' }],
+    allowedPostCloseCommands: ['waveboard docs check'],
+    postCloseCommands: ['npm test'],
   });
   assert.equal(overridden.project, 'LocalOverride');
   assert.equal(overridden.livePort, 4401);
   assert.equal(overridden.notesFile, '.local/override-notes.json');
   assert.deepEqual(overridden.presets, [{ id: 'local', name: 'Local' }]);
+  assert.deepEqual(overridden.allowedPostCloseCommands, ['waveboard docs check']);
+  assert.deepEqual(overridden.postCloseCommands, ['npm test']);
 });
 
 test('allowManualIds defaults off and accepts only an explicit boolean', (t) => {

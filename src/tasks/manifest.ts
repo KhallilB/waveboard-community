@@ -311,7 +311,6 @@ export function mergeManifestWithLocalConfig(manifest: unknown, localConfig: Rec
     seams: validated.board.seams,
     checkpoints: validated.board.checkpoints,
     presets: validated.board.presets,
-    postCloseCommands: validated.tickets.postCloseCommands,
     ...localDefined,
     manifest: validated,
   };
