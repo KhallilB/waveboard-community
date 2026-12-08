@@ -57,6 +57,7 @@ npm run check:boundaries
 - [Architecture](docs/architecture.md) — Folder layout, boundary rules, data flows, and security model.
 - [CLI Reference](docs/cli.md) — Board commands, task edits, waves, traceability docs, and static export.
 - [MCP Reference](docs/mcp.md) — Client setup, 18 core tools, and read-only resources.
+- [Contributing](CONTRIBUTING.md) — Local checks, Open Core scope, and pull request basics.
 
 ## Open Core scope
 
