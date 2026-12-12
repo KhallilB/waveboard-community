@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test, { type TestContext } from 'node:test';
 import { createWaveboardSource } from './store.js';
-import { parseTaskMarkdown } from './task.js';
+import { parseTaskMarkdown, serializeTaskMarkdown } from './task.js';
 
 function makeTmpDir(t: TestContext, prefix: string) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -221,4 +221,49 @@ test('closeTasks honors allowedPostCloseCommands under closeoutDocs waveboard an
   assert.equal(res3.ok, true, res3.ok ? undefined : res3.error);
   assert.equal(runGit(bare, 'show', 'main:.proj-allowed').trim(), 'ok');
   assert.equal(runGit(bare, 'show', 'main:.extra-local').trim(), 'ok');
+});
+
+test('mixed-layout store writes preserve hand edits, reject stale edits and batch close only selected tickets', async t => {
+  const untouchedId = 'TASK-003';
+  const ids = ['TASK-001', 'TASK-002'];
+  const { repo, bare } = seedRemoteRepo(t, {}, [...ids, untouchedId]);
+  const relative = (id: string) => `.waveboard/tasks/${id}.md`;
+  const read = (id: string) => fs.readFileSync(path.join(repo, relative(id)), 'utf8');
+  const untouched = read(untouchedId);
+  const source = createWaveboardSource({ source: { type: 'waveboard', repo } }, {});
+  const notes = '## On-call notes\n<!-- keep this comment -->\nBring the checklist.';
+  const check = (id: string, raw: string, status: string) => {
+    assert.match(raw, id === ids[0] ? /^---\n/ : /^# [^\n]+\n<!-- waveboard:goal-first-v1 -->/);
+    assert.ok(raw.includes(notes), `missing hand-written notes in ${id} after ${status}`);
+    assert.equal(parseTaskMarkdown(raw).status, status);
+    assert.equal(read(untouchedId), untouched);
+  };
+
+  for (const id of ids) {
+    const file = path.join(repo, relative(id));
+    const raw = serializeTaskMarkdown({
+      id, title: 'Ship the release', status: 'Draft', layout: id === ids[1] ? 'goal-first' : undefined,
+      sections: { goal: 'Ship it.' }, ac: [{ id: 'AC-001', text: 'Ready', done: true, test: '' }],
+    });
+    fs.writeFileSync(file, raw);
+    const revision = source.getTask(id)!.revision;
+    fs.appendFileSync(file, '\n' + notes + '\n');
+    const edited = read(id);
+    assert.throws(() => source.updateTask(id, { title: 'Stale' }, { expectedRevision: revision }), { code: 'REVISION_CONFLICT' });
+    assert.equal(read(id), edited);
+    source.updateTask(id, { status: 'In Progress' }, { expectedRevision: source.getTask(id)!.revision });
+    check(id, read(id), 'In Progress');
+    source.updateTask(id, { title: 'Reviewed release', sections: { goal: 'Ship with checks.' } });
+    check(id, read(id), 'In Progress');
+    assert.equal(source.getTask(id)!.sections.goal, 'Ship with checks.');
+    assert.equal(source.getTask(id)!.title, 'Reviewed release');
+  }
+
+  runGit(repo, 'add', '.');
+  runGit(repo, 'commit', '-qm', 'Prepare mixed tickets');
+  runGit(repo, 'push', '-q', 'origin', 'main');
+  const closed = await source.closeTasks(ids, { sign: false, push: true });
+  assert.equal(closed.ok, true, JSON.stringify(closed));
+  for (const id of ids) check(id, runGit(bare, 'show', 'main:' + relative(id)), 'Done');
+  assert.equal(runGit(bare, 'show', 'main:' + relative(untouchedId)), untouched);
 });

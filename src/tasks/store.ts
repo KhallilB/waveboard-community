@@ -632,7 +632,7 @@ export function createWaveboardSource(preset: TaskSourcePreset = {}, config: Tas
     try { nextTask = applyTaskPatch(currentTask, patch, { ...manifest.tickets, ...(opts.now ? { now: opts.now } : {}) }); }
     catch (err) { throw mapDomainError(err); }
     assertValidTask(nextTask, manifest);
-    const nextRaw = serializeTaskMarkdown(nextTask);
+    const nextRaw = serializeTaskMarkdown(nextTask, raw);
     writeFileAtomic(filePath, nextRaw);
     const task = parseTaskMarkdown(nextRaw, relPath, parseOpts);
     return { task, file: relPath, revision: task.revision, previousRevision };
@@ -721,7 +721,8 @@ export function createWaveboardSource(preset: TaskSourcePreset = {}, config: Tas
         try { resolved = resolveContainedTaskFile(realTmp, subdir, target.id, tmpManifest.tickets.idPrefix, false); }
         catch (err) { return abort(sMark, err instanceof Error && 'status' in err && typeof err.status === 'number' ? err.status : 400, err instanceof Error ? err.message : String(err)); }
         if (!fs.existsSync(resolved.filePath)) return abort(sMark, 404, `Ticket file not found on ${remote}/${branch}: ${resolved.relPath}`);
-        const parsed = parseTaskMarkdown(fs.readFileSync(resolved.filePath, 'utf8'), resolved.relPath);
+        const raw = fs.readFileSync(resolved.filePath, 'utf8');
+        const parsed = parseTaskMarkdown(raw, resolved.relPath);
         if (parsed.status === 'Done') continue;
         if (target.closeVia === 'children') {
           if (!completedParents?.has(target.id)) {
@@ -730,7 +731,7 @@ export function createWaveboardSource(preset: TaskSourcePreset = {}, config: Tas
         } else if (opts.expectedBase && (!parsed.ac.length || parsed.ac.some(ac => !ac.done))) {
           return abort(sMark, 409, `${target.id} no longer has all acceptance criteria checked.`);
         }
-        writeFileAtomic(resolved.filePath, serializeTaskMarkdown({ ...parsed, status: 'Done', updatedAt: now }));
+        writeFileAtomic(resolved.filePath, serializeTaskMarkdown({ ...parsed, status: 'Done', updatedAt: now }, raw));
         closedIds.push(target.id);
         const numbers = (target.closingPrs || []).flatMap(pr => pr?.number ? [pr.number] : []);
         if (numbers.length === 0) references.push(target.id);
