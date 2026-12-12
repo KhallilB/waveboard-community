@@ -16,7 +16,7 @@ import { readGitRefMarkdownFiles } from '../infra/readers.mjs';
 import {
   TaskValidationError, allocateChildId, applyTaskPatch, computeTaskRevision,
   normalizeAc, normalizeDeps, normalizeEvidence, parseTaskMarkdown,
-  serializeTaskMarkdown, validateTask, validateTaskId, type Task, type TaskEvidence, type TaskPatch,
+  serializeTaskMarkdown, serializeTaskUpdate, validateTask, validateTaskId, type Task, type TaskEvidence, type TaskPatch,
 } from './task.js';
 
 type StoreManifest = ReturnType<typeof validateProjectManifest> | typeof DEFAULT_MANIFEST;
@@ -632,7 +632,7 @@ export function createWaveboardSource(preset: TaskSourcePreset = {}, config: Tas
     try { nextTask = applyTaskPatch(currentTask, patch, { ...manifest.tickets, ...(opts.now ? { now: opts.now } : {}) }); }
     catch (err) { throw mapDomainError(err); }
     assertValidTask(nextTask, manifest);
-    const nextRaw = serializeTaskMarkdown(nextTask, raw);
+    const nextRaw = serializeTaskUpdate(nextTask, raw);
     writeFileAtomic(filePath, nextRaw);
     const task = parseTaskMarkdown(nextRaw, relPath, parseOpts);
     return { task, file: relPath, revision: task.revision, previousRevision };
@@ -731,7 +731,7 @@ export function createWaveboardSource(preset: TaskSourcePreset = {}, config: Tas
         } else if (opts.expectedBase && (!parsed.ac.length || parsed.ac.some(ac => !ac.done))) {
           return abort(sMark, 409, `${target.id} no longer has all acceptance criteria checked.`);
         }
-        writeFileAtomic(resolved.filePath, serializeTaskMarkdown({ ...parsed, status: 'Done', updatedAt: now }, raw));
+        writeFileAtomic(resolved.filePath, serializeTaskUpdate({ ...parsed, status: 'Done', updatedAt: now }, raw));
         closedIds.push(target.id);
         const numbers = (target.closingPrs || []).flatMap(pr => pr?.number ? [pr.number] : []);
         if (numbers.length === 0) references.push(target.id);

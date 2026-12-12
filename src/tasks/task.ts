@@ -323,7 +323,11 @@ export function renderTaskSections(task: TaskWriteInput, previousMarkdown?: stri
   return rendered.join('\n').replace(/^\n+|\n+$/g, '');
 }
 
-export function serializeTaskMarkdown(task: TaskWriteInput, previousMarkdown?: string) {
+export function serializeTaskMarkdown(task: TaskWriteInput) {
+  return serializeTaskUpdate(task);
+}
+
+export function serializeTaskUpdate(task: TaskWriteInput, previousMarkdown?: string) {
   assertTaskId(task.id);
   const typedDeps = normalizeDeps(task.typedDeps ?? task.deps);
   const fm: Record<string, unknown> = { id: task.id, title: task.title || task.id, status: task.status || 'To Do' };
