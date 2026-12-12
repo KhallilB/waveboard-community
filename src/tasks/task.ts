@@ -241,13 +241,13 @@ export function normalizeEvidence(rawEvidence: unknown): TaskEvidence[] {
 
 export const computeTaskRevision = (rawText: unknown) => createHash('sha256').update(String(rawText ?? ''), 'utf8').digest('hex').slice(0, 16);
 
-function parseSections(body: string, goalFirst: boolean) {
+function parseSections(body: string) {
   const sections: TaskSections = { goal: '', boundary: '', precision: '', contract: '', mechanism: '', validation: '', drift: '', importedContext: '' }, bufs = new Map<keyof TaskSections, string[]>();
   let cur: keyof TaskSections | null = null;
   const lines = body.split('\n');
-  const outside = goalFirst ? outsideCodeFences(lines) : null;
+  const outside = outsideCodeFences(lines);
   for (const [i, line] of lines.entries()) {
-    const m = (!outside || outside[i]) && line.match(/^##\s+(.+?)\s*$/);
+    const m = outside[i] && line.match(/^##\s+(.+?)\s*$/);
     if (m) { cur = HEADING_MAP[m[1].trim().toLowerCase()] || null; if (cur && !bufs.has(cur)) bufs.set(cur, []); }
     else if (cur) bufs.get(cur)!.push(line);
   }
@@ -280,13 +280,54 @@ export function parseTaskMarkdown(rawText: unknown, relPath = '', opts: TaskPars
     evidence: normalizeEvidence(data.evidence), ac: normalizeAc(data.ac),
     readiness: asObj(data.readiness), labels: asStrList(data.labels), aliases: asStrList(data.aliases),
     externalRef: asObj(data.externalRef), createdAt: typeof data.createdAt === 'string' ? data.createdAt : '',
-    updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : '', sections: parseSections(body, goalFirst),
+    updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : '', sections: parseSections(body),
     extra: Object.fromEntries(Object.entries(data).filter(([k]) => !KNOWN_FM.has(k))), revision: computeTaskRevision(rawText),
   } as Omit<Task, 'guide'>;
   for (const k of STR_FIELDS) task[k] = typeof data[k] === 'string' ? data[k] : '';
   return Object.assign(task, { guide: buildGuide(task, relPath, opts) });
 }
+export function renderTaskSections(task: TaskWriteInput, previousMarkdown?: string) {
+  const goalFirst = task.layout === 'goal-first';
+  const previousBody = previousMarkdown === undefined ? ''
+    : (goalFirst ? readGoalFirst(previousMarkdown) : parseFrontmatter(previousMarkdown)).body;
+  const previousSections = parseSections(previousBody);
+  const lines = previousBody.split('\n');
+  const outside = outsideCodeFences(lines);
+  const rendered: string[] = [];
+  const seen = new Set<keyof TaskSections>();
+  let start = 0;
+  let key: keyof TaskSections | undefined;
+
+  function appendBlock(end: number) {
+    if (goalFirst && key === 'goal') return;
+    if (!key || task.sections?.[key] === previousSections[key]) {
+      rendered.push(lines.slice(start, end).join('\n'));
+    } else if (!seen.has(key) && task.sections?.[key]?.trim()) {
+      rendered.push(lines[start], task.sections[key]!.trim(), '');
+    }
+    if (key) seen.add(key);
+  }
+
+  for (const [index, line] of lines.entries()) {
+    const heading = outside[index] && /^##\s+(.+?)\s*$/.exec(line);
+    if (!heading) continue;
+    appendBlock(index);
+    start = index;
+    key = HEADING_MAP[heading[1].trim().toLowerCase()];
+  }
+  appendBlock(lines.length);
+  for (const [name, heading] of SECTIONS) {
+    const value = task.sections?.[name]?.trim();
+    if (!seen.has(name) && value && !(goalFirst && name === 'goal')) rendered.push('', '## ' + heading, value);
+  }
+  return rendered.join('\n').replace(/^\n+|\n+$/g, '');
+}
+
 export function serializeTaskMarkdown(task: TaskWriteInput) {
+  return serializeTaskUpdate(task);
+}
+
+export function serializeTaskUpdate(task: TaskWriteInput, previousMarkdown?: string) {
   assertTaskId(task.id);
   const typedDeps = normalizeDeps(task.typedDeps ?? task.deps);
   const fm: Record<string, unknown> = { id: task.id, title: task.title || task.id, status: task.status || 'To Do' };
@@ -301,7 +342,7 @@ export function serializeTaskMarkdown(task: TaskWriteInput) {
   });
   if (task.extra) for (const [k, v] of Object.entries(task.extra)) if (!KNOWN_FM.has(k) && v !== undefined) fm[k] = v;
   const goalFirst = task.layout === 'goal-first';
-  const body = SECTIONS.filter(([k]) => (!goalFirst || k !== 'goal') && task.sections?.[k]?.trim()).map(([k, h]) => `## ${h}\n${task.sections![k]!.trim()}`).join('\n\n');
+  const body = renderTaskSections(task, previousMarkdown);
   if (goalFirst) {
     const { title, ac, ...metadata } = fm;
     return writeGoalFirst(metadata, String(title), task.sections?.goal?.trim() || '', ac as AcceptanceCriterion[], body, FM_KEY_ORDER);
