@@ -241,13 +241,13 @@ export function normalizeEvidence(rawEvidence: unknown): TaskEvidence[] {
 
 export const computeTaskRevision = (rawText: unknown) => createHash('sha256').update(String(rawText ?? ''), 'utf8').digest('hex').slice(0, 16);
 
-function parseSections(body: string, goalFirst: boolean) {
+function parseSections(body: string) {
   const sections: TaskSections = { goal: '', boundary: '', precision: '', contract: '', mechanism: '', validation: '', drift: '', importedContext: '' }, bufs = new Map<keyof TaskSections, string[]>();
   let cur: keyof TaskSections | null = null;
   const lines = body.split('\n');
-  const outside = goalFirst ? outsideCodeFences(lines) : null;
+  const outside = outsideCodeFences(lines);
   for (const [i, line] of lines.entries()) {
-    const m = (!outside || outside[i]) && line.match(/^##\s+(.+?)\s*$/);
+    const m = outside[i] && line.match(/^##\s+(.+?)\s*$/);
     if (m) { cur = HEADING_MAP[m[1].trim().toLowerCase()] || null; if (cur && !bufs.has(cur)) bufs.set(cur, []); }
     else if (cur) bufs.get(cur)!.push(line);
   }
@@ -280,7 +280,7 @@ export function parseTaskMarkdown(rawText: unknown, relPath = '', opts: TaskPars
     evidence: normalizeEvidence(data.evidence), ac: normalizeAc(data.ac),
     readiness: asObj(data.readiness), labels: asStrList(data.labels), aliases: asStrList(data.aliases),
     externalRef: asObj(data.externalRef), createdAt: typeof data.createdAt === 'string' ? data.createdAt : '',
-    updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : '', sections: parseSections(body, goalFirst),
+    updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : '', sections: parseSections(body),
     extra: Object.fromEntries(Object.entries(data).filter(([k]) => !KNOWN_FM.has(k))), revision: computeTaskRevision(rawText),
   } as Omit<Task, 'guide'>;
   for (const k of STR_FIELDS) task[k] = typeof data[k] === 'string' ? data[k] : '';
@@ -290,9 +290,9 @@ export function renderTaskSections(task: TaskWriteInput, previousMarkdown?: stri
   const goalFirst = task.layout === 'goal-first';
   const previousBody = previousMarkdown === undefined ? ''
     : (goalFirst ? readGoalFirst(previousMarkdown) : parseFrontmatter(previousMarkdown)).body;
-  const previousSections = parseSections(previousBody, goalFirst);
+  const previousSections = parseSections(previousBody);
   const lines = previousBody.split('\n');
-  const outside = goalFirst ? outsideCodeFences(lines) : null;
+  const outside = outsideCodeFences(lines);
   const rendered: string[] = [];
   const seen = new Set<keyof TaskSections>();
   let start = 0;
@@ -309,7 +309,7 @@ export function renderTaskSections(task: TaskWriteInput, previousMarkdown?: stri
   }
 
   for (const [index, line] of lines.entries()) {
-    const heading = (!outside || outside[index]) && /^##\s+(.+?)\s*$/.exec(line);
+    const heading = outside[index] && /^##\s+(.+?)\s*$/.exec(line);
     if (!heading) continue;
     appendBlock(index);
     start = index;

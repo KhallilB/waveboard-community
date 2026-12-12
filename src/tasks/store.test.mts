@@ -231,7 +231,7 @@ test('mixed-layout store writes preserve hand edits, reject stale edits and batc
   const read = (id: string) => fs.readFileSync(path.join(repo, relative(id)), 'utf8');
   const untouched = read(untouchedId);
   const source = createWaveboardSource({ source: { type: 'waveboard', repo } }, {});
-  const notes = '## On-call notes\n<!-- keep this comment -->\nBring the checklist.';
+  const notes = '## On-call notes\n<!-- keep this comment -->\nBring the checklist.\n~~~~md\n## Goal\nThis heading is an example.\n~~~~';
   const check = (id: string, raw: string, status: string) => {
     assert.match(raw, id === ids[0] ? /^---\n/ : /^# [^\n]+\n<!-- waveboard:goal-first-v1 -->/);
     assert.ok(raw.includes(notes), `missing hand-written notes in ${id} after ${status}`);
