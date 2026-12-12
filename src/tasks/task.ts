@@ -1,5 +1,6 @@
 // Pure domain aggregate for Waveboard-native tasks (.waveboard/tasks/<ID>.md).
 
+import { isGoalFirst, outsideCodeFences, readGoalFirst, writeGoalFirst } from './goal-first.js';
 import { createHash } from 'node:crypto';
 import { parseFrontmatter, serializeFrontmatter } from '../domain/frontmatter.mjs';
 import { makeTaskWorktreeSpec } from '../domain/worktree-prefix.mjs';
@@ -45,6 +46,7 @@ export type TaskSections = Record<Exclude<typeof SECTIONS[number][0], 'contract'
 type TaskStringFields = Record<typeof STR_FIELDS[number], string>;
 
 export interface Task extends TaskStringFields {
+  layout?: 'goal-first';
   id: string;
   title: string;
   status: string;
@@ -239,11 +241,13 @@ export function normalizeEvidence(rawEvidence: unknown): TaskEvidence[] {
 
 export const computeTaskRevision = (rawText: unknown) => createHash('sha256').update(String(rawText ?? ''), 'utf8').digest('hex').slice(0, 16);
 
-function parseSections(body: string) {
+function parseSections(body: string, goalFirst: boolean) {
   const sections: TaskSections = { goal: '', boundary: '', precision: '', contract: '', mechanism: '', validation: '', drift: '', importedContext: '' }, bufs = new Map<keyof TaskSections, string[]>();
   let cur: keyof TaskSections | null = null;
-  for (const line of String(body || '').split('\n')) {
-    const m = line.match(/^##\s+(.+?)\s*$/);
+  const lines = body.split('\n');
+  const outside = goalFirst ? outsideCodeFences(lines) : null;
+  for (const [i, line] of lines.entries()) {
+    const m = (!outside || outside[i]) && line.match(/^##\s+(.+?)\s*$/);
     if (m) { cur = HEADING_MAP[m[1].trim().toLowerCase()] || null; if (cur && !bufs.has(cur)) bufs.set(cur, []); }
     else if (cur) bufs.get(cur)!.push(line);
   }
@@ -263,8 +267,12 @@ function buildGuide(task: Pick<Task, 'id' | 'title' | 'sections' | 'ac' | 'docs'
   };
 }
 export function parseTaskMarkdown(rawText: unknown, relPath = '', opts: TaskParseOptions = {}): Task {
-  const { data, body } = parseFrontmatter(rawText), id = assertTaskId(data.id, opts.idPrefix), typedDeps = normalizeDeps(data.deps);
+  const text = String(rawText ?? '');
+  const goalFirst = isGoalFirst(text);
+  const { data, body } = goalFirst ? readGoalFirst(text) : parseFrontmatter(text);
+  const id = assertTaskId(data.id, opts.idPrefix), typedDeps = normalizeDeps(data.deps);
   const task = {
+    ...(goalFirst && { layout: 'goal-first' }),
     id, title: typeof data.title === 'string' && data.title.trim() ? data.title.trim() : id,
     status: typeof data.status === 'string' && data.status.trim() ? data.status.trim() : 'To Do',
     ordinal: typeof data.ordinal === 'number' ? data.ordinal : null,
@@ -272,7 +280,7 @@ export function parseTaskMarkdown(rawText: unknown, relPath = '', opts: TaskPars
     evidence: normalizeEvidence(data.evidence), ac: normalizeAc(data.ac),
     readiness: asObj(data.readiness), labels: asStrList(data.labels), aliases: asStrList(data.aliases),
     externalRef: asObj(data.externalRef), createdAt: typeof data.createdAt === 'string' ? data.createdAt : '',
-    updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : '', sections: parseSections(body),
+    updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : '', sections: parseSections(body, goalFirst),
     extra: Object.fromEntries(Object.entries(data).filter(([k]) => !KNOWN_FM.has(k))), revision: computeTaskRevision(rawText),
   } as Omit<Task, 'guide'>;
   for (const k of STR_FIELDS) task[k] = typeof data[k] === 'string' ? data[k] : '';
@@ -292,7 +300,12 @@ export function serializeTaskMarkdown(task: TaskWriteInput) {
     externalRef: task.externalRef ? { ...task.externalRef } : null,
   });
   if (task.extra) for (const [k, v] of Object.entries(task.extra)) if (!KNOWN_FM.has(k) && v !== undefined) fm[k] = v;
-  const body = SECTIONS.filter(([k]) => task.sections?.[k]?.trim()).map(([k, h]) => `## ${h}\n${task.sections![k]!.trim()}`).join('\n\n');
+  const goalFirst = task.layout === 'goal-first';
+  const body = SECTIONS.filter(([k]) => (!goalFirst || k !== 'goal') && task.sections?.[k]?.trim()).map(([k, h]) => `## ${h}\n${task.sections![k]!.trim()}`).join('\n\n');
+  if (goalFirst) {
+    const { title, ac, ...metadata } = fm;
+    return writeGoalFirst(metadata, String(title), task.sections?.goal?.trim() || '', ac as AcceptanceCriterion[], body, FM_KEY_ORDER);
+  }
   return serializeFrontmatter(fm, body, FM_KEY_ORDER);
 }
 export function validateTask(task: Partial<TaskWriteInput> | null | undefined, manifest: TaskValidationManifest | null = null) {
