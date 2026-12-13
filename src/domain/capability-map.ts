@@ -2,7 +2,7 @@ import { DEFAULT_DOCS_SOURCE_ID, parseDocAnchor } from './docs-sources.js';
 import { isOpenTaskStatus } from './waves.js';
 
 export type CapabilityStatus = 'proven' | 'in_progress' | 'needs_proof';
-// Journeys and slices stay the release grouping (ADR-0009); only vertical is deprecated.
+// Journeys and slices stay the release grouping (Waveboard ADR-0009); only vertical is deprecated.
 export const LEGACY_TRACEABILITY_FIELDS = ['vertical'] as const;
 export type LegacyTraceabilityField = (typeof LEGACY_TRACEABILITY_FIELDS)[number];
 

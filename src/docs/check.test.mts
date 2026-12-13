@@ -941,7 +941,7 @@ test('validateTraceability emits non-fatal deprecation warnings for the legacy v
   assert.equal(res.ok, true);
   assert.deepEqual(res.findings, []);
   const legacyWarnings = res.warnings.filter((w) => w.rule === 'ticket-legacy-axes-deprecated');
-  assert.ok(legacyWarnings.length > 0, 'expected deprecation warnings for tasks using legacy vertical/slice');
+  assert.ok(legacyWarnings.length > 0, 'expected deprecation warnings for tasks using the legacy vertical field');
   assert.ok(
     legacyWarnings.every(
       (w) => /capability \/ spec/.test(w.message) && /v0\.8\.0/.test(w.message) && !/journey|slice/.test(w.message),
