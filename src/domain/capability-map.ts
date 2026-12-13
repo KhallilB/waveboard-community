@@ -2,11 +2,12 @@ import { DEFAULT_DOCS_SOURCE_ID, parseDocAnchor } from './docs-sources.js';
 import { isOpenTaskStatus } from './waves.js';
 
 export type CapabilityStatus = 'proven' | 'in_progress' | 'needs_proof';
-export const LEGACY_TRACEABILITY_FIELDS = ['vertical', 'journey', 'slice'] as const;
+// Journeys and slices stay the release grouping (Waveboard ADR-0009); only vertical is deprecated.
+export const LEGACY_TRACEABILITY_FIELDS = ['vertical'] as const;
 export type LegacyTraceabilityField = (typeof LEGACY_TRACEABILITY_FIELDS)[number];
 
-/** Format the non-fatal deprecation warning for tasks using legacy vertical/journey/slice fields. */
-export function formatLegacyFieldsDeprecationWarning(fields: readonly LegacyTraceabilityField[]): string | null {
+/** Format the non-fatal deprecation warning for the deprecated axes among a ticket's traceability fields. */
+export function formatLegacyFieldsDeprecationWarning(fields: readonly string[]): string | null {
   const present = LEGACY_TRACEABILITY_FIELDS.filter((field) => fields.includes(field));
   if (present.length === 0) return null;
   return `Legacy field(s) ${present.join(', ')} are deprecated in favor of capability / spec and targeted for removal in v0.8.0.`;

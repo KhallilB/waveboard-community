@@ -1,7 +1,7 @@
 // Pure domain traceability validator, derived status ladder, and index renderer.
 import { parseFrontmatter } from '../domain/frontmatter.mjs';
 import type { FrontmatterData } from '../domain/frontmatter.mjs';
-import { formatLegacyFieldsDeprecationWarning, type LegacyTraceabilityField } from '../domain/capability-map.js';
+import { formatLegacyFieldsDeprecationWarning } from '../domain/capability-map.js';
 import { DEFAULT_DOCS_SOURCE_ID, parseDocAnchor, type DocsSourceDecl } from '../domain/docs-sources.js';
 import { computeWavePlan } from '../tasks/graph.js';
 import type { GraphTask, WavePlan } from '../tasks/graph.js';
@@ -334,12 +334,7 @@ export function validateTraceability({ docs = [], tasks = [], manifest = {}, wav
 
     const slices = taskAxisValues(t, 'slice', 'slice').map((s) => (s.startsWith(prefixes.slice) ? s : `${prefixes.slice}${s}`));
     const directJourneys = taskAxisValues(t, 'journey', 'journey').map((j) => (j.startsWith(prefixes.journey) ? j : `${prefixes.journey}${j}`));
-    const legacyFields: LegacyTraceabilityField[] = [
-      ...(verticals.length > 0 ? ['vertical' as const] : []),
-      ...(directJourneys.length > 0 ? ['journey' as const] : []),
-      ...(slices.length > 0 ? ['slice' as const] : []),
-    ];
-    const legacyWarning = formatLegacyFieldsDeprecationWarning(legacyFields);
+    const legacyWarning = formatLegacyFieldsDeprecationWarning(verticals.length > 0 ? ['vertical'] : []);
     if (legacyWarning) warnings.push({ rule: 'ticket-legacy-axes-deprecated', file, id: t.id, message: legacyWarning });
     taskSlicesMap.set(t.id, slices);
     taskJourneysMap.set(t.id, directJourneys);

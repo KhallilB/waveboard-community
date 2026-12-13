@@ -211,11 +211,7 @@ function parseTicketInput(input: unknown) {
         body: legacy.body, sections: native.sections, readiness: native.readiness,
         kind: native.kind, evidence: native.evidence.map(({ target }) => target),
         legacyFields: detectLegacyFields(
-          {
-            vertical: native.vertical || legacy.fields.vertical,
-            journey: native.extra?.journey ?? legacy.fields.journey,
-            slice: native.slice || legacy.fields.slice,
-          },
+          { vertical: native.vertical || legacy.fields.vertical },
           native.labels,
         ),
       });
@@ -227,7 +223,7 @@ function parseTicketInput(input: unknown) {
         id, title, status: String(f.status || ''), created: String(f.created_date || f.createdAt || ''),
         labels, typedDeps: normalizeDepEntries(f.dependencies ?? f.deps),
         acs: extractAcBlock(legacy.body), body: legacy.body,
-        legacyFields: detectLegacyFields({ vertical: f.vertical, journey: f.journey, slice: f.slice }, labels),
+        legacyFields: detectLegacyFields({ vertical: f.vertical }, labels),
       });
     }
   }
@@ -249,14 +245,7 @@ function parseTicketInput(input: unknown) {
     acs, body, sections: taskOrRaw.sections || null, kind: String(taskOrRaw.kind || ''),
     evidence: Array.isArray(taskOrRaw.evidence) ? taskOrRaw.evidence.map((item) => String(item?.target || '')) : [],
     readiness: taskOrRaw.readiness && typeof taskOrRaw.readiness === 'object' ? taskOrRaw.readiness : null,
-    legacyFields: detectLegacyFields(
-      {
-        vertical: taskOrRaw.vertical ?? taskOrRaw.extra?.vertical,
-        journey: taskOrRaw.journey ?? taskOrRaw.extra?.journey,
-        slice: taskOrRaw.slice ?? taskOrRaw.extra?.slice,
-      },
-      labels,
-    ),
+    legacyFields: detectLegacyFields({ vertical: taskOrRaw.vertical ?? taskOrRaw.extra?.vertical }, labels),
   });
 }
 
