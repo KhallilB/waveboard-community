@@ -107,3 +107,32 @@ test('evaluateWorktreeCollisions detects dirty or ahead owning worktrees without
   assert.equal(cleanOnly.hasCollision, false);
   assert.deepEqual(cleanOnly.collidingWorktrees, []);
 });
+
+test('evaluateTaskReadiness warns only on the deprecated vertical field, never on journey or slice (ADR-0009)', () => {
+  const base = {
+    title: 'Render capability summary',
+    status: 'To Do',
+    readiness: { sizeProjection: 120, ceiling: 400 },
+    createdAt: '2026-11-20T12:00:00Z',
+    ac: [{ id: 'AC-001', text: 'Renders summary.', done: false }],
+  };
+  const groupingOnly = evaluateTaskReadiness({ ...base, id: 'WBT-900', slice: 'SLICE-quick', extra: { journey: 'JOURNEY-play' } });
+  assert.equal(groupingOnly.verdict, 'ready');
+  assert.deepEqual(groupingOnly.warnings.filter((w) => /deprecated/i.test(w)), []);
+
+  const withVertical = evaluateTaskReadiness({ ...base, id: 'WBT-901', vertical: 'core', slice: 'SLICE-quick' });
+  const deprecations = withVertical.warnings.filter((w) => /deprecated/i.test(w));
+  assert.equal(deprecations.length, 1);
+  assert.match(deprecations[0], /\bvertical\b/);
+  assert.doesNotMatch(deprecations[0], /journey|slice/);
+
+  const markdown = (extra: string[]) =>
+    evaluateTaskReadiness(
+      ['---', 'id: WBT-902', 'title: Render capability summary', 'status: To Do', ...extra,
+        'readiness:', '  sizeProjection: 120', '  ceiling: 400', 'createdAt: "2026-11-20T12:00:00Z"', '---'].join('\n'),
+    ).warnings.filter((w) => /deprecated/i.test(w));
+  assert.deepEqual(markdown(['slice: SLICE-quick', 'journey: JOURNEY-play']), []);
+  const labelled = markdown(['slice: SLICE-quick', 'labels:', '  - vertical:core']);
+  assert.equal(labelled.length, 1);
+  assert.doesNotMatch(labelled[0], /journey|slice/);
+});
