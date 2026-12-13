@@ -935,7 +935,7 @@ test('syncAfterTaskClose does not churn JOURNEY-*.md ## Status prose unless expl
   assert.match(fs.readFileSync(path.join(repoDir, journeyRel), 'utf8'), /Walkable/);
 });
 
-test('validateTraceability emits non-fatal deprecation warnings for legacy vertical/journey/slice fields', () => {
+test('validateTraceability emits non-fatal deprecation warnings for the legacy vertical field only', () => {
   const corpus = makeCleanCorpus();
   const res = validateTraceability(corpus);
   assert.equal(res.ok, true);
@@ -943,7 +943,9 @@ test('validateTraceability emits non-fatal deprecation warnings for legacy verti
   const legacyWarnings = res.warnings.filter((w) => w.rule === 'ticket-legacy-axes-deprecated');
   assert.ok(legacyWarnings.length > 0, 'expected deprecation warnings for tasks using legacy vertical/slice');
   assert.ok(
-    legacyWarnings.every((w) => /capability \/ spec/.test(w.message) && /v0\.8\.0/.test(w.message)),
+    legacyWarnings.every(
+      (w) => /capability \/ spec/.test(w.message) && /v0\.8\.0/.test(w.message) && !/journey|slice/.test(w.message),
+    ),
     `unexpected warning messages: ${JSON.stringify(legacyWarnings)}`,
   );
 

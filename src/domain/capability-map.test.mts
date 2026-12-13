@@ -1,7 +1,21 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { buildCapabilityMap, type CapabilityDocInput, type CapabilityTaskInput } from './capability-map.js';
+import {
+  buildCapabilityMap,
+  type CapabilityDocInput,
+  type CapabilityTaskInput,
+  formatLegacyFieldsDeprecationWarning,
+  LEGACY_TRACEABILITY_FIELDS,
+} from './capability-map.js';
+
+test('journey and slice stay the release grouping: only vertical is deprecated (ADR-0009)', () => {
+  assert.deepEqual([...LEGACY_TRACEABILITY_FIELDS], ['vertical']);
+  assert.equal(formatLegacyFieldsDeprecationWarning(['journey', 'slice']), null);
+  const warning = formatLegacyFieldsDeprecationWarning(['vertical', 'slice']);
+  assert.match(String(warning), /\bvertical\b/);
+  assert.doesNotMatch(String(warning), /journey|slice/);
+});
 
 test('buildCapabilityMap rolls up proven, in_progress, and needs_proof capabilities', () => {
   const capabilities: CapabilityDocInput[] = [
