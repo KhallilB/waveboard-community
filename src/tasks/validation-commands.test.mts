@@ -54,3 +54,25 @@ test('flags before the test path and ; chains still classify as focused', () => 
     focused: 'npm run build:node && node --test dist/a.test.mjs', full: '',
   });
 });
+
+test('queue prefixes survive classification and mixed chains split at suite boundaries', () => {
+  for (const command of [
+    'npx vitest run src/chat',
+    'npx vitest run -t "renders a message"',
+    'light --front vitest run --config web/vitest.config.ts src/chat',
+    'cargo test -p example --lib agent::',
+    'light cargo test --manifest-path Cargo.toml --lib agent::',
+  ]) {
+    const full = 'heavy --front cargo test --workspace';
+    assert.deepEqual(classifyValidationCommands(command + ' && ' + full), { focused: command, full }, command);
+  }
+});
+
+test('flag values, unrelated commands and missing selectors never imply focus', () => {
+  for (const command of [
+    '', 'npx vitest run', 'vitest run --config web/vitest.config.ts', 'npx vitest run --reporter verbose',
+    'cargo test -p example --lib', 'cargo test --workspace --exclude example', 'cargo test --workspace',
+    'cargo test -- --test-threads 1', 'npm run typecheck', 'echo vitest run src/chat', 'vitest run ""',
+    'vitest run --config="folder with spaces/vitest.ts"', 'vitest run -t', 'vitest run --testNamePattern=""',
+  ]) assert.equal(classifyValidationCommands(command).focused, '', command);
+});
