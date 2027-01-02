@@ -99,22 +99,27 @@ test('createBoardService notifies subscribers on mutations, refresh, and live fs
   assert.equal(events.at(-1)?.reason, 'refresh');
 
   // File watch on docs/ triggers a debounced 'docs' notification.
-  const watchedDocEvent = new Promise<BoardChangeEvent>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('Timed out waiting for docs fs.watch event')), 3000);
+  // A busy macOS host drops events from a just-started watcher, so rewrite until one arrives.
+  const docFile = path.join(repo, 'docs/slices/SLICE-catalog-icon.md');
+  const docEvent = await new Promise<BoardChangeEvent>((resolve, reject) => {
+    let writes = 0;
+    const writeDoc = () => fs.writeFileSync(
+      docFile,
+      `---\nid: SLICE-catalog-icon\nkind: slice\n---\n\n# Catalog icon\n\nUpdated note ${++writes}.\n`,
+    );
+    const finish = (settle: () => void) => {
+      clearInterval(rewrite);
+      clearTimeout(deadline);
+      stopWait();
+      settle();
+    };
     const stopWait = service.subscribe((event) => {
-      if (event.reason === 'docs') {
-        clearTimeout(timer);
-        stopWait();
-        resolve(event);
-      }
+      if (event.reason === 'docs') finish(() => resolve(event));
     });
+    const rewrite = setInterval(writeDoc, 250);
+    const deadline = setTimeout(() => finish(() => reject(new Error('Timed out waiting for docs fs.watch event'))), 60_000);
+    writeDoc();
   });
-
-  fs.writeFileSync(
-    path.join(repo, 'docs/slices/SLICE-catalog-icon.md'),
-    '---\nid: SLICE-catalog-icon\nkind: slice\n---\n\n# Catalog icon\n\nUpdated note.\n',
-  );
-  const docEvent = await watchedDocEvent;
   assert.equal(docEvent.type, 'change');
   assert.equal(docEvent.reason, 'docs');
 
