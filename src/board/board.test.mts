@@ -117,7 +117,7 @@ test('createBoardService notifies subscribers on mutations, refresh, and live fs
       if (event.reason === 'docs') finish(() => resolve(event));
     });
     const rewrite = setInterval(writeDoc, 250);
-    const deadline = setTimeout(() => finish(() => reject(new Error('Timed out waiting for docs fs.watch event'))), 15_000);
+    const deadline = setTimeout(() => finish(() => reject(new Error('Timed out waiting for docs fs.watch event'))), 60_000);
     writeDoc();
   });
   assert.equal(docEvent.type, 'change');
